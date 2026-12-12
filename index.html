@@ -7,11 +7,18 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#cfe3ef" />
   <title>둥실섬</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap" />
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe3ef; overscroll-behavior: none; }
     body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
     #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
     #fps { position: fixed; right: 8px; bottom: 8px; font: 12px/1 ui-monospace, monospace; color: #234; background: rgba(255,255,255,.6); padding: 4px 6px; border-radius: 6px; display: none; }
+    #bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+    .bub { position: absolute; left: 0; top: 0; will-change: transform; }
+    .bub span { --seat: #ffffff; display: block; transform: translate(-50%, -100%); background: #fff; border: 4px solid var(--seat); border-radius: 999px; padding: 6px 18px; font: clamp(20px, 3.6vmin, 34px)/1.25 "Jua", system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; color: #2a2f3a; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.15); animation: pop 1.7s ease forwards; position: relative; }
+    .bub span::after { content: ""; position: absolute; left: 50%; bottom: -12px; margin-left: -9px; border: 9px solid transparent; border-top-color: #fff; border-bottom: 0; }
+    @keyframes pop { 0% { opacity: 0; transform: translate(-50%, -70%) scale(.5); } 14% { opacity: 1; transform: translate(-50%, -100%) scale(1.08); } 24% { transform: translate(-50%, -100%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -125%); } }
   </style>
 </head>
 <body>

@@ -13,6 +13,7 @@ export function createAudio() {
   let lastVoiceAt = -1e9, voicePlaying = null;
   const lastLineAt = {};
   let noiseBuf = null;
+  let volume = 0.85;
 
   async function loadVoices() {
     try {
@@ -32,7 +33,7 @@ export function createAudio() {
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -12; limiter.knee.value = 6; limiter.ratio.value = 12;
     limiter.attack.value = 0.003; limiter.release.value = 0.2;
-    master = ctx.createGain(); master.gain.value = 0.85;
+    master = ctx.createGain(); master.gain.value = volume;
     master.connect(limiter).connect(ctx.destination);
     sfx = ctx.createGain(); sfx.gain.value = 0.55; sfx.connect(master);
     voiceBus = ctx.createGain(); voiceBus.gain.value = 1.0; voiceBus.connect(master);
@@ -104,8 +105,39 @@ export function createAudio() {
     s.start(t); s.stop(t + dur + 0.05);
   }
 
+  // a pitch path: pts = [[time, freq], ...]; soft filtered tone for animal calls
+  function glide(pts, { type = 'triangle', peak = 0.22, delay = 0, filter = 0, q = 1 } = {}) {
+    if (!ready()) return;
+    const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(pts[0][1], t);
+    for (const [dt, f] of pts.slice(1)) o.frequency.exponentialRampToValueAtTime(f, t + dt);
+    const end = pts[pts.length - 1][0];
+    let node = o;
+    if (filter) { const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = filter; bp.Q.value = q; o.connect(bp); node = bp; }
+    node.connect(g).connect(sfx);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.02);
+    g.gain.setValueAtTime(peak, t + Math.max(0.03, end - 0.06));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + end + 0.04);
+    o.start(t); o.stop(t + end + 0.1);
+  }
+
+  const ANIMAL = {
+    quack() { for (const d of [0, 0.16]) glide([[0, 560], [0.1, 430]], { type: 'sawtooth', peak: 0.2, delay: d, filter: 1300, q: 2.5 }); },
+    woof() { for (const d of [0, 0.22]) glide([[0, 480], [0.12, 260]], { peak: 0.3, delay: d, filter: 900, q: 1 }); },
+    meow() { glide([[0, 560], [0.22, 860], [0.55, 520]], { type: 'sawtooth', peak: 0.14, filter: 1500, q: 3 }); },
+    hop() { for (const d of [0, 0.2]) glide([[0, 300], [0.14, 720]], { peak: 0.2, delay: d }); },
+    bear() { glide([[0, 170], [0.2, 200], [0.45, 150]], { type: 'sawtooth', peak: 0.2, filter: 500, q: 1.5 }); },
+    whale() { glide([[0, 260], [0.35, 480], [0.9, 300]], { type: 'sine', peak: 0.22 }); },
+    fox() { for (const d of [0, 0.18]) glide([[0, 900], [0.1, 700]], { peak: 0.16, delay: d, filter: 1600, q: 2 }); },
+    turtle() { for (const [d, f] of [[0, 330], [0.3, 262]]) glide([[0, f], [0.12, f * 0.98]], { type: 'sine', peak: 0.25, delay: d }); },
+  };
+
   return {
-    unlock, voice, chime, chord,
+    unlock, voice, chime, chord, animal(kind) { (ANIMAL[kind] || ANIMAL.hop)(); },
+    setVolume(v) { if (master) master.gain.value = v; volume = v; },
+    get ctx() { return ctx; }, get master() { return master; },
     pop() { pitchDrop(420, 980, 0.09, 0.25, 'triangle'); },
     plop() { pitchDrop(700, 160, 0.14, 0.35); noise(0.18, 1800, 1.2, 0.08); },
     splash() { noise(0.45, 1200, 0.8, 0.18); pitchDrop(500, 120, 0.2, 0.2); },

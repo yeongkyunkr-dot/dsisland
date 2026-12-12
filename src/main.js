@@ -6,6 +6,9 @@ import { createFx } from './scene/fx.js';
 import { createInput } from './input/touch.js';
 import { createAudio } from './audio/audio.js';
 import { createReactions } from './game/reactions.js';
+import { createFriends, createPondDucks } from './scene/friends.js';
+import { createBubbles } from './ui/bubbles.js';
+import { LAYOUT, heightAt } from './scene/island.js';
 
 const params = new URLSearchParams(location.search);
 const quality = params.get('q') || 'high';
@@ -23,11 +26,31 @@ const fx = createFx(scene, camera);
 
 // --- sound + reactions
 const audio = createAudio();
-const reactions = createReactions({ island, fx, audio });
+const friends = createFriends(island.root, fx);
+const ducks = createPondDucks(island.root);
+const bubbles = createBubbles(camera);
+const reactions = createReactions({ island, fx, audio, friends, ducks, bubbles });
 // iOS opens audio only inside a touch: unlock on the very first pointerdown
 canvas.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 const onTap = (e) => reactions.handle(e);
-const input = createInput({ canvas, camera, pickables: () => [island.hits, island.top], onTap });
+const input = createInput({ canvas, camera, pickables: () => [island.hits, ...friends.hits, island.top], onTap });
+
+// --- keyboard: any key is a tap somewhere on the island (never a 'wrong' key)
+const KEY_SPOTS = [
+  [LAYOUT.flowerbed.x, LAYOUT.flowerbed.z], [LAYOUT.pond.x, LAYOUT.pond.z], [LAYOUT.tree.x, LAYOUT.tree.z + 0.3],
+  ...LAYOUT.bushes.map((b) => [b.x, b.z]), [-1, 2.8], [1.2, -1], [-0.8, 0.4],
+];
+let keySpot = 0;
+window.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  if (document.querySelector('.overlay.show')) return;
+  e.preventDefault();
+  audio.unlock();
+  keySpot = (keySpot + 1 + Math.floor(Math.random() * (KEY_SPOTS.length - 1))) % KEY_SPOTS.length;
+  const [x, z] = KEY_SPOTS[keySpot];
+  const p = island.root.localToWorld(new THREE.Vector3(x, heightAt(x, z) + 0.3, z)).project(camera);
+  input.inject((p.x + 1) / 2 * window.innerWidth, (1 - p.y) / 2 * window.innerHeight);
+});
 
 // --- size
 function resize() {
@@ -51,7 +74,10 @@ function frame(now) {
   island.update(dt);
   fx.update(dt);
   reactions.update(dt);
+  friends.update(dt);
+  ducks.update(dt);
   look.render(dt);
+  bubbles.update(dt);
   frames++; fpsT += elapsed;
   if (fpsT > 1000) { fpsEl.textContent = `${Math.round(frames * 1000 / fpsT)} fps · ${quality}`; frames = 0; fpsT = 0; }
 }
@@ -62,4 +88,4 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // hooks for automated checks
-window.__dsi = { scene, camera, island, fx, look, input, THREE, renderer, audio, reactions };
+window.__dsi = { scene, camera, island, fx, look, input, THREE, renderer, audio, reactions, friends, ducks, bubbles };
