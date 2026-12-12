@@ -11,15 +11,15 @@ export function createFx(scene, camera) {
 
   // --- ripple: a soft colored ring where the finger landed
   const ringGeo = new THREE.RingGeometry(0.72, 1, 48);
-  function ripple(point, color, { big = false, facing = false } = {}) {
+  function ripple(point, color, { big = false, facing = false, lift = 0.03, size: sz = 0, life: lf = 0 } = {}) {
     const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
     const m = new THREE.Mesh(ringGeo, mat);
     m.position.copy(point);
     if (facing) m.quaternion.copy(camera.quaternion);
-    else { m.rotation.x = -Math.PI / 2; m.position.y += 0.03; }
+    else { m.rotation.x = -Math.PI / 2; m.position.y += lift; }
     m.renderOrder = 5;
     scene.add(m);
-    const life = big ? 1.1 : 0.75, size = big ? 1.5 : 0.75;
+    const life = lf || (big ? 1.1 : 0.75), size = sz || (big ? 1.5 : 0.75);
     live.push({ t: 0, life, step(t) {
       const k = easeOut(t / life);
       m.scale.setScalar(0.1 + k * size);
@@ -49,19 +49,20 @@ export function createFx(scene, camera) {
       varying vec3 vN; varying vec3 vV;
       void main() {
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vN = normalize(normalMatrix * normal);
-        vV = normalize(-mv.xyz);
+        vN = normalMatrix * normal;
+        vV = -mv.xyz;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */`
       uniform float uTime; varying vec3 vN; varying vec3 vV;
       vec3 hue(float h) { return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
       void main() {
-        float f = 1.0 - max(dot(vN, vV), 0.0);
-        vec3 film = mix(vec3(1.0), hue(f * 1.6 + uTime * 0.05 + vN.y * 0.3), 0.55);
-        float spec = pow(max(dot(reflect(-vV, vN), normalize(vec3(-0.4, 0.8, 0.45))), 0.0), 60.0);
+        vec3 n = normalize(vN + vec3(1e-5)); vec3 vv = normalize(vV + vec3(1e-5));
+        float f = clamp(1.0 - max(dot(n, vv), 0.0), 0.0, 1.0);
+        vec3 film = mix(vec3(1.0), hue(f * 1.6 + uTime * 0.05 + n.y * 0.3), 0.55);
+        float spec = pow(max(dot(reflect(-vv, n), normalize(vec3(-0.4, 0.8, 0.45))), 0.0), 60.0);
         float a = 0.06 + pow(f, 2.5) * 0.75 + spec;
-        gl_FragColor = vec4(film * (0.85 + spec * 2.0), clamp(a, 0.0, 1.0));
+        gl_FragColor = vec4(clamp(film * (0.85 + spec * 2.0), 0.0, 4.0), clamp(a, 0.0, 1.0));
       }`,
   });
   const bubbleGeo = new THREE.SphereGeometry(1, 32, 24);
@@ -82,10 +83,15 @@ export function createFx(scene, camera) {
         m.visible = true;
         const grow = easeOutBack(Math.min(1, t / 0.5));
         const pop = t > life - 0.25 ? 1 + (t - (life - 0.25)) * 4 : 1; // swell a little, then vanish
-        m.scale.setScalar(r * grow * pop);
+        m.scale.setScalar(Math.max(0.002, r * grow * pop));
         m.position.set(start.x + Math.sin(t * 1.3 + phase) * 0.25 + drift * t, start.y + t * 0.55, start.z + Math.cos(t * 1.1 + phase) * 0.2);
       }, end() { scene.remove(m); bubbleCount--; } });
     }
+  }
+
+  // generic animation: step(t, u) each frame for `life` seconds, then end()
+  function tween(life, step, end = () => {}, delay = 0) {
+    live.push({ t: -delay, life, step(t) { if (t >= 0) step(t, t / life); }, end });
   }
 
   function update(dt) {
@@ -97,5 +103,5 @@ export function createFx(scene, camera) {
     }
   }
 
-  return { ripple, bounce, bubbles, update };
+  return { ripple, bounce, bubbles, tween, update };
 }

@@ -4,6 +4,8 @@ import { fitCamera } from './render/camera.js';
 import { buildIsland } from './scene/island.js';
 import { createFx } from './scene/fx.js';
 import { createInput } from './input/touch.js';
+import { createAudio } from './audio/audio.js';
+import { createReactions } from './game/reactions.js';
 
 const params = new URLSearchParams(location.search);
 const quality = params.get('q') || 'high';
@@ -19,23 +21,12 @@ const island = buildIsland(scene, { grassCount: quality === 'high' ? 9000 : 4500
 const look = await createLook(renderer, scene, camera, { quality });
 const fx = createFx(scene, camera);
 
-// --- reactions (checkpoint 1: every tap gets a ripple; objects bounce; sky makes bubbles)
-const COOLDOWN = 600;
-const lastAt = new Map();
-function onTap(e) {
-  const now = e.time;
-  const cooling = now - (lastAt.get(e.zone) || 0) < COOLDOWN;
-  const color = e.seat.color;
-  if (e.zone === 'sky') {
-    fx.ripple(e.point, color, { facing: true, big: e.palm });
-    fx.bubbles(e.point, e.palm ? 9 : 4);
-    return;
-  }
-  fx.ripple(e.point, color, { big: e.palm });
-  const obj = island.objects[e.zone];
-  if (obj && e.zone !== 'pond') fx.bounce(obj, cooling ? 0.35 : e.palm ? 1.4 : 1);
-  if (!cooling) lastAt.set(e.zone, now);
-}
+// --- sound + reactions
+const audio = createAudio();
+const reactions = createReactions({ island, fx, audio });
+// iOS opens audio only inside a touch: unlock on the very first pointerdown
+canvas.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
+const onTap = (e) => reactions.handle(e);
 const input = createInput({ canvas, camera, pickables: () => [island.hits, island.top], onTap });
 
 // --- size
@@ -59,6 +50,7 @@ function frame(now) {
   const dt = Math.min(elapsed / 1000, 1 / 20);
   island.update(dt);
   fx.update(dt);
+  reactions.update(dt);
   look.render(dt);
   frames++; fpsT += elapsed;
   if (fpsT > 1000) { fpsEl.textContent = `${Math.round(frames * 1000 / fpsT)} fps · ${quality}`; frames = 0; fpsT = 0; }
@@ -70,4 +62,4 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // hooks for automated checks
-window.__dsi = { scene, camera, island, fx, look, input, THREE, renderer };
+window.__dsi = { scene, camera, island, fx, look, input, THREE, renderer, audio, reactions };

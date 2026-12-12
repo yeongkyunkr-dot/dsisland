@@ -1,0 +1,118 @@
+// Sound: recorded voice lines (Typecast) + small synthesized effects.
+// iOS only lets audio start inside a touch, so unlock() runs on the first pointerdown.
+// A limiter on the master bus keeps every sound under a soft ceiling.
+
+const BASE = import.meta.env.BASE_URL;
+
+// Each seat has its own note; together they make a chord (C major).
+const SEAT_NOTES = [523.25, 659.25, 783.99, 1046.5];
+
+export function createAudio() {
+  let ctx = null, master, sfx, voiceBus;
+  const buffers = {};
+  let lastVoiceAt = -1e9, voicePlaying = null;
+  const lastLineAt = {};
+  let noiseBuf = null;
+
+  async function loadVoices() {
+    try {
+      const res = await fetch(`${BASE}voice/manifest.json`);
+      const man = await res.json();
+      await Promise.all(Object.entries(man.clips).map(async ([id, c]) => {
+        const r = await fetch(`${BASE}${c.file}`);
+        buffers[id] = await ctx.decodeAudioData(await r.arrayBuffer());
+      }));
+    } catch (e) { console.warn('voice load failed', e); }
+  }
+
+  function unlock() {
+    if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC();
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -12; limiter.knee.value = 6; limiter.ratio.value = 12;
+    limiter.attack.value = 0.003; limiter.release.value = 0.2;
+    master = ctx.createGain(); master.gain.value = 0.85;
+    master.connect(limiter).connect(ctx.destination);
+    sfx = ctx.createGain(); sfx.gain.value = 0.55; sfx.connect(master);
+    voiceBus = ctx.createGain(); voiceBus.gain.value = 1.0; voiceBus.connect(master);
+    // a silent blip so iOS fully opens the audio path inside this gesture
+    const o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = 0; o.connect(g).connect(master); o.start(); o.stop(ctx.currentTime + 0.01);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    loadVoices();
+  }
+
+  const ready = () => ctx && ctx.state === 'running';
+
+  // Voice: never two lines at once, at most one every 2.5 s, the same line at most every 9 s.
+  // Big shared moments (priority) may cut in.
+  function voice(id, { priority = false } = {}) {
+    if (!ready() || !buffers[id]) return false;
+    const now = ctx.currentTime;
+    if (!priority) {
+      if (voicePlaying) return false;
+      if (now - lastVoiceAt < 2.5) return false;
+      if (now - (lastLineAt[id] ?? -1e9) < 9) return false;
+    } else if (voicePlaying) {
+      try { voicePlaying.stop(); } catch {}
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffers[id];
+    src.connect(voiceBus);
+    src.onended = () => { if (voicePlaying === src) voicePlaying = null; };
+    src.start();
+    voicePlaying = src;
+    lastVoiceAt = now; lastLineAt[id] = now;
+    return true;
+  }
+
+  function env(g, t, a, peak, dec) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec);
+  }
+
+  // soft kalimba-like note in the seat's pitch
+  function chime(seatId, { strength = 1, delay = 0 } = {}) {
+    if (!ready()) return;
+    const t = ctx.currentTime + delay, f = SEAT_NOTES[seatId % 4];
+    [[1, 0.22], [2.76, 0.05], [5.4, 0.015]].forEach(([k, amp]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f * k;
+      o.connect(g).connect(sfx);
+      env(g, t, 0.005, amp * strength, k === 1 ? 1.1 : 0.35);
+      o.start(t); o.stop(t + 1.3);
+    });
+  }
+  function chord(seats) { seats.forEach((s, i) => chime(s, { delay: i * 0.07, strength: 0.9 })); }
+
+  function pitchDrop(f0, f1, dur, peak, type = 'sine') {
+    if (!ready()) return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    o.connect(g).connect(sfx); env(g, t, 0.004, peak, dur + 0.05);
+    o.start(t); o.stop(t + dur + 0.1);
+  }
+  function noise(dur, freq, q, peak) {
+    if (!ready()) return;
+    const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+    s.connect(f).connect(g).connect(sfx); env(g, t, 0.01, peak, dur);
+    s.start(t); s.stop(t + dur + 0.05);
+  }
+
+  return {
+    unlock, voice, chime, chord,
+    pop() { pitchDrop(420, 980, 0.09, 0.25, 'triangle'); },
+    plop() { pitchDrop(700, 160, 0.14, 0.35); noise(0.18, 1800, 1.2, 0.08); },
+    splash() { noise(0.45, 1200, 0.8, 0.18); pitchDrop(500, 120, 0.2, 0.2); },
+    rustle() { noise(0.35, 2600, 0.7, 0.12); },
+    bubble() { pitchDrop(900, 1500, 0.05, 0.08); },
+    boing() { pitchDrop(220, 520, 0.18, 0.22, 'triangle'); },
+    thud() { pitchDrop(160, 70, 0.12, 0.3); },
+    get ready() { return ready(); },
+  };
+}

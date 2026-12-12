@@ -1,0 +1,156 @@
+{
+  "voice_id": "tc_68f9c6a72f0f04a417bb136f",
+  "model": "ssfm-v31",
+  "clips": {
+    "morning": {
+      "file": "voice/morning.mp3",
+      "text": "좋은 아침이에요오~ 다들… 일어났니?",
+      "prompt": {
+        "emotion_type": "smart",
+        "previous_text": "엄마가 아기를 무릎에 앉히고, 그림책을 천천히 다정하게 읽어 줘요. 아가야, 이것 좀 봐.",
+        "next_text": ""
+      },
+      "tempo": 0.85
+    },
+    "flower": {
+      "file": "voice/flower.mp3",
+      "text": "우와아~ 꽃이… 피었네에~",
+      "prompt": {
+        "emotion_type": "smart",
+        "previous_text": "엄마가 아기를 무릎에 앉히고, 그림책을 천천히 다정하게 읽어 줘요. 아가야, 이것 좀 봐.",
+        "next_text": ""
+      },
+      "tempo": 0.85
+    },
+    "flowers-all": {
+      "file": "voice/flowers-all.mp3",
+      "text": "우와아! 꽃이 활짝… 피었어요오~",
+      "prompt": {
+        "emotion_type": "smart",
+        "previous_text": "아기들이 다 같이 손뼉을 치며 까르르 웃어요. 엄마도 너무 기뻐서 두 팔을 번쩍 들고 신나게 소리쳐요!",
+        "next_text": ""
+      },
+      "tempo": 0.85
+    },
+    "duck": {
+      "file": "voice/duck.mp3",
+      "text": "오리가 꽥꽥! 안녀엉~ 오리야아~",
+      "prompt": {
+        "emotion_type": "smart",
+        "previous_text": "엄마가 아기를 무릎에 앉히고, 그림책을 천천히 다정하게 읽어 줘요. 아가야, 이것 좀 봐.",
+        "next_text": ""
+      },
+      "tempo": 0.85
+    },
+    "apple": {
+      "file": "voice/apple.mp3",
+      "text": "투욱! 빠알간 사과가… 떨어졌네에~",
+      "prompt": {
+        "emotion_type": "smart",
+        "previous_text": "엄마가 아기를 무릎에 앉히고, 그림책을 천천히 다정하게 읽어 줘요. 아가야, 이것 좀 봐.",
+        "next_text": ""
+      },
+      "tempo": 0.85
+    },
+    "rain": {
+      "file": "voice/rain.mp3",
+      "text": "어? 비가 똑, 똑… 내리네에~",
+      "prompt": {
+        "emotion_type": "smart",
+        "previous_text": "엄마가 아기를 무릎에 앉히고, 그림책을 천천히 다정하게 읽어 줘요. 아가야, 이것 좀 봐.",
+        "next_text": ""
+      },
+      "tempo": 0.85
+    },
+    "rainbow": {
+      "file": "voice/rainbow.mp3",
+      "text": "우와아~ 무지개다! 정말… 예쁘다아~",
+      "prompt": {
+        "emotion_type": "smart",
+        "previous_text": "아기들이 다 같이 손뼉을 치며 까르르 웃어요. 엄마도 너무 기뻐서 두 팔을 번쩍 들고 신나게 소리쳐요!",
+        "next_text": ""
+      },
+      "tempo": 0.85
+    },
+    "peekaboo-dog": {
+      "file": "voice/peekaboo-dog.mp3",
+      "text": "까꿍! 멍멍, 강아지다아!",
+      "prompt": {
+        "emotion_type": "smart",
+        "previous_text": "엄마가 두 손으로 얼굴을 가렸다가 확 떼자, 아기가 까르르 웃음을 터뜨려요. 엄마도 너무 기뻐서 함께 웃으며 신나게 소리쳐요!",
+        "next_text": ""
+      },
+      "tempo": 0.85
+    },
+    "peekaboo-cat": {
+      "file": "voice/peekaboo-cat.mp3",
+      "text": "까꿍! 야옹~ 고양이다아!",
+      "prompt": {
+        "emotion_type": "smart",
+        "previous_text": "엄마가 두 손으로 얼굴을 가렸다가 확 떼자, 아기가 까르르 웃음을 터뜨려요. 엄마도 너무 기뻐서 함께 웃으며 신나게 소리쳐요!",
+        "next_text": ""
+      },
+      "tempo": 0.85
+    },
+    "peekaboo-rabbit": {
+      "file": "voice/peekaboo-rabbit.mp3",
+      "text": "까꿍! 깡충깡충, 토끼다아!",
+      "prompt": {
+        "emotion_type": "smart",
+        "previous_text": "엄마가 두 손으로 얼굴을 가렸다가 확 떼자, 아기가 까르르 웃음을 터뜨려요. 엄마도 너무 기뻐서 함께 웃으며 신나게 소리쳐요!",
+        "next_text": ""
+      },
+      "tempo": 0.85
+    },
+    "peekaboo-bear": {
+      "file": "voice/peekaboo-bear.mp3",
+      "text": "까꿍! 곰돌이다아!",
+      "prompt": {
+        "emotion_type": "smart",
+        "previous_text": "엄마가 두 손으로 얼굴을 가렸다가 확 떼자, 아기가 까르르 웃음을 터뜨려요. 엄마도 너무 기뻐서 함께 웃으며 신나게 소리쳐요!",
+        "next_text": ""
+      },
+      "tempo": 0.85
+    },
+    "train": {
+      "file": "voice/train.mp3",
+      "text": "칙칙폭폭! 기차가… 간다아~",
+      "prompt": {
+        "emotion_type": "smart",
+        "previous_text": "엄마가 아기를 무릎에 앉히고, 그림책을 천천히 다정하게 읽어 줘요. 아가야, 이것 좀 봐.",
+        "next_text": ""
+      },
+      "tempo": 0.85
+    },
+    "together": {
+      "file": "voice/together.mp3",
+      "text": "같이 하니까… 더 신난다아!",
+      "prompt": {
+        "emotion_type": "smart",
+        "previous_text": "아기들이 다 같이 손뼉을 치며 까르르 웃어요. 엄마도 너무 기뻐서 두 팔을 번쩍 들고 신나게 소리쳐요!",
+        "next_text": ""
+      },
+      "tempo": 0.85
+    },
+    "sunset": {
+      "file": "voice/sunset.mp3",
+      "text": "해가… 져요. 이제 쉬어 볼까?",
+      "prompt": {
+        "emotion_type": "smart",
+        "previous_text": "하루가 끝났어요. 엄마가 아기를 토닥이며 재우려고, 아주 조용하고 느리게 속삭여요.",
+        "next_text": ""
+      },
+      "tempo": 0.85
+    },
+    "goodnight": {
+      "file": "voice/goodnight.mp3",
+      "text": "다들… 잘 자. 내일 또 만나.",
+      "prompt": {
+        "emotion_type": "smart",
+        "previous_text": "하루가 끝났어요. 엄마가 아기를 토닥이며 재우려고, 아주 조용하고 느리게 속삭여요.",
+        "next_text": ""
+      },
+      "tempo": 0.85
+    }
+  }
+}
