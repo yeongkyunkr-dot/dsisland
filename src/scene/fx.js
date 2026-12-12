@@ -28,17 +28,23 @@ export function createFx(scene, camera) {
   }
 
   // --- bounce: squash and stretch an object, then settle
-  const bouncing = new Map();
+  const bouncing = new Map(); // obj -> { base, anim }
   function bounce(obj, strength = 1) {
     if (!obj) return;
-    if (!bouncing.has(obj)) bouncing.set(obj, obj.scale.clone());
-    const base = bouncing.get(obj);
-    const life = 0.55;
-    live.push({ t: 0, life, step(t) {
+    let rec = bouncing.get(obj);
+    if (!rec) { rec = { base: obj.scale.clone(), anim: null }; bouncing.set(obj, rec); }
+    const base = rec.base;
+    // a new tap while still wobbling restarts the same wobble from where it is,
+    // instead of stacking a second one on top (that made it shake)
+    if (rec.anim) { rec.anim.t = Math.min(rec.anim.t, 0.08); rec.anim.strength = Math.max(rec.anim.strength * 0.6, strength); return; }
+    const life = 0.6;
+    const anim = { t: 0, life, strength, step(t) {
       const u = t / life;
-      const s = Math.sin(u * Math.PI * 2.5) * (1 - u) * 0.14 * strength;
+      const s = Math.sin(u * Math.PI * 2.5) * (1 - u) * (1 - u) * 0.14 * anim.strength;
       obj.scale.set(base.x * (1 - s * 0.5), base.y * (1 + s), base.z * (1 - s * 0.5));
-    }, end() { obj.scale.copy(base); } });
+    }, end() { obj.scale.copy(base); rec.anim = null; } };
+    rec.anim = anim;
+    live.push(anim);
   }
 
   // --- bubbles: iridescent soap bubbles that drift up and pop softly

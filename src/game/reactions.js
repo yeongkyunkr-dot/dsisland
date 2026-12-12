@@ -215,8 +215,8 @@ export function createReactions({ island, fx, audio, friends, ducks, bubbles, cl
     const hold = 2.6;
     peeking.set(i, { animal: a });
     fx.tween(0.45, (t, u) => { a.position.y = 0.45 + 0.95 * easeOutBack(u); });
-    fx.tween(hold, (t) => { a.rotation.z = Math.sin(t * 3.2) * 0.14; }, () => {}, 0.45);
-    fx.tween(0.5, (t, u) => { a.position.y = 1.4 - 0.95 * easeInOut(u); a.rotation.z = 0; }, () => { a.visible = false; peeking.delete(i); }, 0.45 + hold);
+    fx.tween(hold, (t, u) => { a.rotation.z = Math.sin(t * 3.2) * 0.14 * Math.min(1, t / 0.3, (1 - u) * hold / 0.4); }, () => { a.rotation.z = 0; }, 0.45);
+    fx.tween(0.5, (t, u) => { a.position.y = 1.4 - 0.95 * easeInOut(u); }, () => { a.visible = false; a.rotation.z = 0; peeking.delete(i); }, 0.45 + hold);
     audio.boing();
     setTimeout(() => audio.animal(PEEK_SOUND[kind]), 250);
     bubbles.say(PEEK_WORD[kind], a, { dy: 0.75 });

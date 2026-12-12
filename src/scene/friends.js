@@ -199,56 +199,77 @@ export function createFriends(root, fx) {
     f.asleep = on;
     f.zzz.visible = on;
     if (on) f.anim = null;
-    for (const e of f.eyes) e.scale.y = on ? 0.12 : 1;
   }
 
+  // Every frame: work out the pose the friend should be in, then ease the real
+  // pose toward it. Nothing ever jumps: a dance that ends, a clap that restarts
+  // mid-hop, falling asleep or waking up all glide.
+  const KEYS = ['py', 'rx', 'ry', 'rz', 'sx', 'sy', 'hx', 'hy', 'a0x', 'a0z', 'a1x', 'a1z'];
+  const smooth = (u) => u * u * (3 - 2 * u);
+  friends.forEach((f) => { f.pose = Object.fromEntries(KEYS.map((k) => [k, k === 'sx' || k === 'sy' ? 1 : 0])); f.sleepAmt = 0; });
   let time = 0;
   function update(dt) {
     time += dt;
+    const ease = 1 - Math.exp(-dt * 16);
     for (const f of friends) {
-      const b = f.body;
-      // idle: slow breathing and a little look-around
-      const breathe = Math.sin(time * (f.asleep ? 1.1 : 1.6) + f.phase);
-      b.position.set(0, 0, 0);
-      b.rotation.set(0, 0, 0);
-      b.scale.set(1 + breathe * 0.012, 1 - breathe * 0.015, 1 + breathe * 0.012);
-      f.head.rotation.set(f.asleep ? 0.35 : 0, f.asleep ? 0 : Math.sin(time * 0.4 + f.phase) * 0.25, 0);
-      f.arms[0].rotation.set(0, 0, 0); f.arms[1].rotation.set(0, 0, 0);
+      // sleep fades in and out over about a second
+      f.sleepAmt += ((f.asleep ? 1 : 0) - f.sleepAmt) * (1 - Math.exp(-dt * 2.2));
+      const sl = f.sleepAmt;
+      for (const e of f.eyes) e.scale.y = 1 - sl * 0.88;
+      // idle: slow breathing and a little look-around (slower while asleep)
+      const breathe = Math.sin(time * (1.6 - sl * 0.5) + f.phase);
+      const T = {
+        py: 0, rx: 0, ry: 0, rz: 0,
+        sx: 1 + breathe * 0.012, sy: 1 - breathe * (0.015 + sl * 0.01),
+        hx: sl * 0.35, hy: (1 - sl) * Math.sin(time * 0.4 + f.phase) * 0.25,
+        a0x: 0, a0z: 0, a1x: 0, a1z: 0,
+      };
       if (f.spout) f.spout.visible = false;
       if (f.asleep) {
         const k = (time * 0.6 + f.phase) % 1;
         f.zzz.position.y = f.headY + 0.15 + k * 0.5;
-        f.zzz.material.opacity = 1 - k;
+        f.zzz.material.opacity = Math.min(1, k * 5) * (1 - k) * sl;
       }
       const a = f.anim;
-      if (!a) continue;
-      a.t += dt;
-      if (a.t >= a.life) { f.anim = null; continue; }
-      if (a.t < 0) continue;
-      const u = a.t / a.life;
-      if (a.kind === 'clap') {
-        // hop + arms meet in front 3 times
-        const hop = Math.max(0, Math.sin(u * Math.PI * 2)) * 0.18 * a.strength;
-        b.position.y = hop;
-        const c = Math.abs(Math.sin(u * Math.PI * 3)) * (1 - u * 0.3);
-        f.arms[0].rotation.set(-c * 0.9, 0, -c * 0.9);
-        f.arms[1].rotation.set(-c * 0.9, 0, c * 0.9);
-        f.head.rotation.x = -Math.sin(u * Math.PI) * 0.2;
-      } else if (a.kind === 'dance') {
-        b.position.y = Math.abs(Math.sin(a.t * 5)) * 0.22;
-        b.rotation.y = Math.sin(a.t * 2.4) * 0.6;
-        b.rotation.z = Math.sin(a.t * 5) * 0.12;
-        const w = Math.sin(a.t * 7) * 0.9;
-        f.arms[0].rotation.z = -0.6 - w * 0.5; f.arms[1].rotation.z = 0.6 + w * 0.5;
-      } else if (a.kind === 'stretch') {
-        const s = Math.sin(u * Math.PI);
-        b.scale.y *= 1 + s * 0.12; b.scale.x *= 1 - s * 0.05;
-        f.arms[0].rotation.z = -s * 1.6; f.arms[1].rotation.z = s * 1.6;
-        f.head.rotation.x = -s * 0.35;
+      if (a) {
+        a.t += dt;
+        if (a.t >= a.life) f.anim = null;
+        else if (a.t >= 0) {
+          const u = a.t / a.life;
+          if (a.kind === 'clap') {
+            // one soft hop, arms meet in front 3 times
+            const hop = Math.sin(Math.min(1, u * 1.6) * Math.PI) * 0.16 * a.strength;
+            T.py = hop;
+            const c = Math.abs(Math.sin(u * Math.PI * 3)) * smooth(Math.min(1, (1 - u) * 4));
+            T.a0x = -c * 0.9; T.a0z = -c * 0.9; T.a1x = -c * 0.9; T.a1z = c * 0.9;
+            T.hx = -Math.sin(u * Math.PI) * 0.2;
+            T.sy *= 1 - Math.max(0, Math.sin(Math.min(1, u * 1.6) * Math.PI * 2)) * 0.05; // squash on landing
+          } else if (a.kind === 'dance') {
+            // fade in over 0.5 s, out over the last 0.8 s
+            const env = smooth(Math.min(1, a.t / 0.5, (a.life - a.t) / 0.8));
+            T.py = Math.abs(Math.sin(a.t * 5)) * 0.2 * env;
+            T.ry = Math.sin(a.t * 2.4) * 0.55 * env;
+            T.rz = Math.sin(a.t * 5) * 0.1 * env;
+            const w = Math.sin(a.t * 7) * 0.9;
+            T.a0z = (-0.6 - w * 0.5) * env; T.a1z = (0.6 + w * 0.5) * env;
+          } else if (a.kind === 'stretch') {
+            const st = Math.sin(u * Math.PI);
+            T.sy *= 1 + st * 0.12; T.sx *= 1 - st * 0.05;
+            T.a0z = -st * 1.6; T.a1z = st * 1.6;
+            T.hx = -st * 0.35;
+          }
+          if (f.spout && (a.kind === 'clap' || a.kind === 'dance')) f.spout.visible = true;
+        }
       }
-      if (f.spout && (a.kind === 'clap' || a.kind === 'dance')) {
-        f.spout.visible = true;
-      }
+      const P = f.pose;
+      for (const k of KEYS) P[k] += (T[k] - P[k]) * ease;
+      const b = f.body;
+      b.position.set(0, P.py, 0);
+      b.rotation.set(P.rx, P.ry, P.rz);
+      b.scale.set(P.sx, P.sy, P.sx);
+      f.head.rotation.set(P.hx, P.hy, 0);
+      f.arms[0].rotation.set(P.a0x, 0, P.a0z);
+      f.arms[1].rotation.set(P.a1x, 0, P.a1z);
     }
   }
 
@@ -287,35 +308,46 @@ export function createPondDucks(root) {
   }
   const R = r * 0.55;
   let angle = 0, speed = 0.18, family = 0, hop = 0, time = 0;
+  const smooth01 = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
   const WATER = -0.2;
 
   function posAt(a, out) {
     out.set(px + Math.cos(a) * R, WATER, pz + Math.sin(a) * R * 0.8);
     return out;
   }
-  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+  // facing along the path, worked out in the island's own space (lookAt would use
+  // world space, and the floating island made the ducks nod up and down)
+  function heading(a) {
+    const dx = -Math.sin(a) * R, dz = Math.cos(a) * R * 0.8; // d(posAt)/da
+    return Math.atan2(dx, dz);
+  }
+  const tmp = new THREE.Vector3();
+  let momYaw = heading(0);
 
   function update(dt) {
     time += dt;
     family = Math.max(0, family - dt);
-    const sp = family > 0 ? 0.55 : speed;
-    angle += sp * dt;
+    // speed eases between a slow paddle and the family parade
+    speed += ((family > 0 ? 0.5 : 0.18) - speed) * (1 - Math.exp(-dt * 1.5));
+    angle += speed * dt;
     posAt(angle, tmp);
-    posAt(angle + 0.05, tmp2);
-    mom.position.copy(tmp);
-    mom.position.y += Math.sin(time * 2) * 0.01 + Math.max(0, Math.sin(hop * Math.PI)) * 0.12;
-    mom.lookAt(tmp2.x, mom.position.y, tmp2.z);
-    hop = Math.max(0, hop - dt * 2.2);
+    const hopY = Math.sin(Math.min(1, 1 - hop) * Math.PI) * (hop > 0 ? 0.1 : 0);
+    mom.position.set(tmp.x, tmp.y + Math.sin(time * 2) * 0.008 + hopY, tmp.z);
+    momYaw = heading(angle);
+    // a soft rock from paddling, and a small nod forward on the hop
+    mom.rotation.set(Math.sin(time * 2) * 0.03 - hopY * 0.8, momYaw, Math.sin(time * 1.3) * 0.04, 'YXZ');
+    mom.userData.head.rotation.x = Math.sin(time * 0.9) * 0.08;
+    hop = Math.max(0, hop - dt * 1.8);
     babies.forEach((b, i) => {
       const target = family > 0 ? 1 : 0;
-      b.show += (target - b.show) * Math.min(1, dt * 3);
+      b.show += (target - b.show) * Math.min(1, dt * 2.5);
       b.d.visible = b.show > 0.02;
       const a = angle - 0.42 * (i + 1);
-      posAt(a, tmp); posAt(a + 0.05, tmp2);
-      b.d.position.copy(tmp);
-      b.d.position.y += Math.abs(Math.sin(time * 6 + i)) * 0.02 - (1 - b.show) * 0.25;
-      b.d.lookAt(tmp2.x, b.d.position.y, tmp2.z);
-      b.d.scale.setScalar(0.72 * Math.max(0.001, b.show));
+      posAt(a, tmp);
+      const sh = smooth01(b.show);
+      b.d.position.set(tmp.x, tmp.y + Math.abs(Math.sin(time * 5 + i * 1.3)) * 0.015 - (1 - sh) * 0.2, tmp.z);
+      b.d.rotation.set(Math.sin(time * 3 + i) * 0.05, heading(a), Math.sin(time * 2.2 + i) * 0.06, 'YXZ');
+      b.d.scale.setScalar(0.72 * Math.max(0.001, sh));
     });
   }
 
