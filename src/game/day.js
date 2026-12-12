@@ -10,6 +10,11 @@ const KEYS = [[0, 'morning'], [0.08, 'morning'], [0.16, 'day'], [0.82, 'day'], [
 const SUNSET_AT = 0.85;
 const NIGHT_AT = 0.95;
 const DOTS = 10;
+// after the goodnight screen shows, taps still twinkle for this long; then the
+// island stops answering and the screen slowly goes dark
+const DEEP_SLEEP_MS = 15000;
+// the only voice lines allowed from sunset on (no peekaboo, duck, together...)
+const CALM_VOICES = ['sunset', 'goodnight'];
 
 export function createDay({ scene, look, audio, reactions, friends, fx, bubbles, music }) {
   let length = 600;        // seconds
@@ -19,6 +24,7 @@ export function createDay({ scene, look, audio, reactions, friends, fx, bubbles,
   const sleepAt = [0.955, 0.967, 0.979, 0.991];
   const asleep = [false, false, false, false];
   let endT = 0;
+  let showT = 0, deepT = 0;
 
   // ---------- progress dots (top center)
   const bar = document.createElement('div');
@@ -69,7 +75,7 @@ export function createDay({ scene, look, audio, reactions, friends, fx, bubbles,
   // night taps make a few fireflies where the finger was
   reactions.hooks.night = (e) => {
     for (let i = 0; i < 3; i++) addFly(e.point.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.3 + Math.random() * 0.5, (Math.random() - 0.5) * 0.8)), 6);
-    audio.chime(e.seat.id, { strength: 0.5 });
+    audio.chime(e.seat.id, { strength: 0.35 });
   };
   // after the end: only a soft note and a twinkle
   reactions.hooks.ended = (e) => {
@@ -110,17 +116,26 @@ export function createDay({ scene, look, audio, reactions, friends, fx, bubbles,
       music && music.setMood('day');
     } else if (next === 'sunset') {
       reactions.setMode('sunset');
+      audio.setCalm(0.7, CALM_VOICES);
       audio.voiceSoon('sunset', { priority: true });
       music && music.setMood('sunset');
     } else if (next === 'night') {
       reactions.setMode('night');
+      audio.setCalm(0.45, CALM_VOICES);
       music && music.setMood('night');
     } else if (next === 'ended') {
       reactions.setMode('ended');
       audio.voiceSoon('goodnight', { priority: true });
       music && music.setMood('end');
       end.querySelector('.tip').textContent = `화면 밖 놀이 · ${AFTER[Math.floor(Math.random() * AFTER.length)]}`;
-      setTimeout(() => end.classList.add('show'), 2500);
+      audio.setCalm(0.35, CALM_VOICES);
+      showT = setTimeout(() => {
+        end.classList.add('show');
+        deepT = setTimeout(() => {
+          reactions.setMode('off');
+          end.classList.add('deep');
+        }, DEEP_SLEEP_MS);
+      }, 2500);
     }
   }
 
@@ -129,6 +144,9 @@ export function createDay({ scene, look, audio, reactions, friends, fx, bubbles,
     t = 0; bonus = 0; endT = 0;
     running = true; paused = false; phase = 'idle';
     asleep.fill(false);
+    clearTimeout(showT); clearTimeout(deepT);
+    end.classList.remove('deep');
+    audio.setCalm(1, null);
     friends.friends.forEach((f, i) => friends.sleep(i, false));
     end.classList.remove('show');
     reactions.setMode('day');
@@ -187,6 +205,7 @@ export function createDay({ scene, look, audio, reactions, friends, fx, bubbles,
     start, update,
     pause(v) { paused = v; },
     get phase() { return phase; },
+    get deepAsleep() { return end.classList.contains('deep'); },
     get running() { return running; },
     get progress() { return progress(); },
     skipTo(p) { t = p * length - bonus; },

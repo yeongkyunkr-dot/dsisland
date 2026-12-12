@@ -22,7 +22,7 @@ const PEEK_SOUND = { dog: 'woof', cat: 'meow', rabbit: 'hop', bear: 'bear' };
 const FRIEND_SOUND = ['quack', 'whale', 'fox', 'turtle'];
 
 export function createReactions({ island, fx, audio, friends, ducks, bubbles, clouds }) {
-  let mode = 'day'; // 'day' | 'sunset' | 'night' | 'ended'
+  let mode = 'day'; // 'day' | 'sunset' | 'night' | 'ended' | 'off'
   const hooks = { night: null, ended: null, tapped: null };
   const lastSeat = [-1e9, -1e9, -1e9, -1e9];
   const root = island.root;
@@ -288,35 +288,60 @@ export function createReactions({ island, fx, audio, friends, ducks, bubbles, cl
     if (big) audio.voice('together', { priority: true });
   }
 
+  // ---------- night: no peekaboo, no ducks, no voices. Only soft, sleepy answers.
+  const lastYawn = [-1e9, -1e9, -1e9, -1e9];
+  function nightTap(e) {
+    const obj = island.objects[e.zone];
+    if (obj) fx.bounce(obj, 0.3);
+    if (e.zone.startsWith('friend')) {
+      const i = Number(e.zone.slice(6));
+      const f = friends.friends[i];
+      if (e.time - lastYawn[i] > 4000) {
+        lastYawn[i] = e.time;
+        if (!f.asleep) audio.yawn();
+        bubbles.say(f.asleep ? '쿨쿨' : '하암~', f.group, { dy: f.headY + 0.35, color: f.seat.color });
+      }
+    } else if (e.zone === 'pond' && e.time - (lastZone.get('pond') || 0) > ZONE_COOLDOWN) {
+      lastZone.set('pond', e.time);
+      waterRings(toLocal(e.point).setY(-0.2), 1);
+    }
+    hooks.night && hooks.night(e);
+  }
+
   // ---------- entry point
   function handle(e) {
+    // deep asleep: the island no longer answers at all
+    if (mode === 'off') return;
+    const calm = mode !== 'day';
+    // from sunset on, a palm is just a tap: smaller rings, smaller reactions
+    if (calm) e = { ...e, palm: false };
     // every touch gets an instant ring in the baby's color
     if (e.zone === 'sky') fx.ripple(e.point, e.seat.color, { facing: true, big: e.palm });
     else fx.ripple(e.point, e.seat.color, { big: e.palm, lift: 0.05 });
     if (mode === 'ended') { hooks.ended && hooks.ended(e); return; }
-    // calm pace: the same seat gets one reaction per 0.25 s
-    if (e.time - lastSeat[e.seat.id] < SEAT_PACE) return;
+    // calm pace: the same seat gets one reaction per 0.25 s (from sunset, one per 0.6 s)
+    if (e.time - lastSeat[e.seat.id] < (calm ? 600 : SEAT_PACE)) return;
     lastSeat[e.seat.id] = e.time;
     hooks.tapped && hooks.tapped(e);
-    // together check: another seat tapped within the window
+    if (mode === 'night') return nightTap(e);
+    // together check: another seat tapped within the window (day only)
     while (recent.length && e.time - recent[0].time > TOGETHER_WINDOW) recent.shift();
     const seats = new Set(recent.map((r) => r.seat));
     recent.push({ seat: e.seat.id, time: e.time });
     let big = false, seatList = [e.seat.id];
-    if (!seats.has(e.seat.id) && seats.size >= 1 && e.time - lastBig > BIG_COOLDOWN && mode !== 'night') {
+    if (!seats.has(e.seat.id) && seats.size >= 1 && e.time - lastBig > BIG_COOLDOWN && !calm) {
       big = true; lastBig = e.time;
       seatList = [...seats, e.seat.id];
       audio.chord(seatList);
       friends.dance(0.1);
       seatList.forEach((s) => bubbles.say('와아!', friends.friends[s].group, { dy: friends.friends[s].headY + 0.35, color: SEATS[s].color }));
     } else {
-      audio.chime(e.seat.id, { strength: e.palm ? 1.3 : 1 });
-      friends.clap(e.seat.id, e.palm ? 1.4 : 1);
+      audio.chime(e.seat.id, { strength: calm ? 0.6 : e.palm ? 1.3 : 1 });
+      friends.clap(e.seat.id, calm ? 0.6 : e.palm ? 1.4 : 1);
     }
-    if (mode === 'night' && hooks.night && (e.zone === 'ground' || e.zone === 'sky')) { hooks.night(e); return; }
 
     // repeat taps on the same spot stay small (no escalating reward)
-    const cooling = e.time - (lastZone.get(e.zone) || 0) < ZONE_COOLDOWN;
+    const cooling = e.time - (lastZone.get(e.zone) || 0) < (calm ? ZONE_COOLDOWN * 2 : ZONE_COOLDOWN);
     if (cooling && !big) {
       const obj = island.objects[e.zone];
       if (obj) fx.bounce(obj, 0.35);
@@ -349,7 +374,7 @@ export function createReactions({ island, fx, audio, friends, ducks, bubbles, cl
     get mode() { return mode; },
     reset() {
       for (const list of [groundFlowers, bedFlowers]) { while (list.length) root.remove(list.shift()); }
-      lastBig = -1e9; peekCount = 0; recent.length = 0; lastZone.clear(); lastSeat.fill(-1e9);
+      lastBig = -1e9; peekCount = 0; recent.length = 0; lastZone.clear(); lastSeat.fill(-1e9); lastYawn.fill(-1e9);
     },
   };
 }

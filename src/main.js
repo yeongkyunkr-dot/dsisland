@@ -15,19 +15,40 @@ import { createDay } from './game/day.js';
 import { createMusic } from './audio/music.js';
 import { createShell, setting } from './ui/shell.js';
 
+// --- if waking up fails or takes too long, never leave "섬을 깨우고 있어요…"
+// on screen forever: offer a reload button instead
+let booted = false;
+function stuck(why) {
+  if (booted) return;
+  console.warn('boot failed', why);
+  const el = document.getElementById('loading');
+  if (!el || el.classList.contains('stuck')) return;
+  el.classList.add('stuck');
+  el.innerHTML = '<div>섬이 아직 잠에서 안 깼어요.</div><button type="button">다시 깨우기</button>';
+  el.querySelector('button').addEventListener('click', () => location.reload());
+}
+const bootTimer = setTimeout(() => stuck('timeout'), 15000);
+const onBootError = (e) => stuck(e.reason || e.error || e.message);
+window.addEventListener('error', onBootError);
+window.addEventListener('unhandledrejection', onBootError);
+
 const params = new URLSearchParams(location.search);
 const qSetting = params.get('q') || setting('quality');
 const quality = qSetting === 'low' ? 'low' : 'high';
 const canvas = document.getElementById('c');
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, depth: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality === 'high' ? 2 : 1.25));
-
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 200);
-
-const island = buildIsland(scene, { grassCount: quality === 'high' ? 9000 : 4500 });
-const look = await createLook(renderer, scene, camera, { quality });
+let renderer, island, look;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, depth: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality === 'high' ? 2 : 1.25));
+  island = buildIsland(scene, { grassCount: quality === 'high' ? 9000 : 4500 });
+  look = await createLook(renderer, scene, camera, { quality });
+} catch (e) {
+  stuck(e);
+  throw e;
+}
 const fx = createFx(scene, camera);
 look.cloudMats.push(island.sea.mat);
 
@@ -132,11 +153,17 @@ createShell({
   },
   onCornerTap(x, y) { input.inject(x, y); },
 });
+// woke up (even if the reload button already showed after a slow start)
+booted = true;
+clearTimeout(bootTimer);
+window.removeEventListener('error', onBootError);
+window.removeEventListener('unhandledrejection', onBootError);
 document.getElementById('loading')?.remove();
 let last = performance.now(), acc = 0, frames = 0, fpsT = 0;
 function frame(now) {
   const elapsed = now - last;
-  if (elapsed < 1000 / 61) return;
+  // deep asleep: the screen is almost black, so draw a few frames a second only
+  if (elapsed < (day.deepAsleep ? 1000 / 8 : 1000 / 61)) return;
   last = now;
   const dt = Math.min(elapsed / 1000, 1 / 20);
   island.update(dt);

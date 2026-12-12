@@ -77,7 +77,11 @@ export function createInput({ canvas, camera, pickables, onTap }) {
   // Keep the page still: no zoom, scroll, long-press menu or text selection
   const stop = (e) => e.preventDefault();
   ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu', 'selectstart'].forEach((t) => document.addEventListener(t, stop, { passive: false }));
-  document.addEventListener('touchmove', stop, { passive: false });
+  // ...but grown-up cards may scroll (a landscape phone can be shorter than the card)
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 1 && e.target.closest && e.target.closest('.overlay.show')) return;
+    e.preventDefault();
+  }, { passive: false });
   document.addEventListener('touchstart', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 
   return { pick, flushNow: flush, inject(x, y) { pending.push({ x, y }); if (!timer) timer = setTimeout(flush, BATCH_MS); } };

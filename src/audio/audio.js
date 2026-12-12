@@ -14,6 +14,8 @@ export function createAudio() {
   const lastLineAt = {};
   let noiseBuf = null;
   let volume = 0.85;
+  // calm: 1 by day, smaller from sunset. allowOnly: when set, only these voice lines play
+  let calm = 1, allowOnly = null;
 
   // download the voice files right away (no audio context needed yet);
   // decode them once the first touch has opened audio
@@ -40,7 +42,7 @@ export function createAudio() {
     limiter.attack.value = 0.003; limiter.release.value = 0.2;
     master = ctx.createGain(); master.gain.value = volume;
     master.connect(limiter).connect(ctx.destination);
-    sfx = ctx.createGain(); sfx.gain.value = 0.55; sfx.connect(master);
+    sfx = ctx.createGain(); sfx.gain.value = 0.55 * calm; sfx.connect(master);
     voiceBus = ctx.createGain(); voiceBus.gain.value = 1.0; voiceBus.connect(master);
     // a silent blip so iOS fully opens the audio path inside this gesture
     const o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = 0; o.connect(g).connect(master); o.start(); o.stop(ctx.currentTime + 0.01);
@@ -56,6 +58,7 @@ export function createAudio() {
   // Big shared moments (priority) may cut in.
   function voice(id, { priority = false } = {}) {
     if (!ready() || !buffers[id]) return false;
+    if (allowOnly && !allowOnly.includes(id)) return false;
     const now = ctx.currentTime;
     if (!priority) {
       if (voicePlaying) return false;
@@ -148,6 +151,13 @@ export function createAudio() {
 
   return {
     unlock, voice, voiceSoon, chime, chord, animal(kind) { (ANIMAL[kind] || ANIMAL.hop)(); },
+    // sunset/night: softer effects, and only the calm voice lines in allow
+    setCalm(level, allow = null) {
+      calm = level; allowOnly = allow;
+      if (sfx) sfx.gain.setTargetAtTime(0.55 * level, ctx.currentTime, 0.8);
+    },
+    // a soft sleepy 'haaam': a slow falling hum
+    yawn(delay = 0) { glide([[0, 330], [0.5, 400], [1.3, 200]], { type: 'sine', peak: 0.16, delay }); },
     setVolume(v) { if (master) master.gain.value = v; volume = v; },
     get ctx() { return ctx; }, get master() { return master; },
     pop() { pitchDrop(420, 980, 0.09, 0.25, 'triangle'); },

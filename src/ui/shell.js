@@ -32,20 +32,31 @@ export function createShell({ onStart, onRestart, onSettings, onCornerTap }) {
   root.innerHTML = `
   <div class="overlay show" id="start" role="dialog" aria-modal="true" aria-labelledby="st-title">
     <div class="card">
+      <div class="col">
       <h1 id="st-title">둥실섬</h1>
       <p class="lead">구름 위 작은 섬을 아기들이 함께 두드리며 깨워요. 어른이 옆에서 말을 걸어 주세요.</p>
       <ol>
         <li>태블릿을 바닥에 눕히고, 제어 센터에서 <b>화면 회전 잠금</b>을 켜 주세요.</li>
-        <li>아기가 앱 밖으로 나가지 않게 하려면 <b>사용법 유도된 접근</b>을 켜 주세요. (설정 › 손쉬운 사용 › 사용법 유도된 접근, 시작 뒤 측면 버튼 세 번)</li>
-        <li>아기마다 가까운 화면 가장자리의 색과 동물 친구가 정해져요.</li>
+        <li class="opt">아기마다 가까운 화면 가장자리의 색과 동물 친구가 정해져요.</li>
       </ol>
+      </div>
+      <div class="col">
+      <div class="lock">
+        <p class="lock-title">아기가 앱 밖으로 나가지 않게 잠가 주세요</p>
+        <ol>
+          <li>아이폰·아이패드 <b>설정 › 손쉬운 사용 › 사용법 유도된 접근</b>을 켜요.</li>
+          <li>이 화면에서 <b>측면(또는 홈) 버튼을 세 번</b> 누르고, 오른쪽 위 <b>시작</b>을 눌러요.</li>
+          <li>끝낼 때도 버튼을 세 번 누르고 암호를 넣으면 풀려요. (안드로이드는 <b>앱 고정</b>)</li>
+        </ol>
+      </div>
       <p class="tip" id="st-tip"></p>
       <p class="limit" id="st-limit"></p>
       <div class="row">
         <button class="primary" id="st-go" type="button">시작하기</button>
         <button id="st-settings" type="button">설정</button>
       </div>
-      <p class="small">설정은 놀이 중에도 화면 왼쪽 위 모서리를 3초 동안 누르면 열려요.</p>
+      <p class="small">설정은 놀이 중에도 화면 왼쪽 위 모서리를 한 손가락으로 3초 누른 뒤, 가운데 위에 뜨는 <b>열기</b>를 누르면 열려요.</p>
+      </div>
     </div>
   </div>
   <div class="overlay" id="menu" role="dialog" aria-modal="true" aria-labelledby="mn-title">
@@ -64,10 +75,11 @@ export function createShell({ onStart, onRestart, onSettings, onCornerTap }) {
       </div>
     </div>
   </div>
+  <div id="confirm" role="dialog" aria-label="보호자 메뉴 확인"><span>보호자 메뉴를 열까요?</span><button type="button" id="cf-open">열기</button></div>
   <div id="corner" aria-label="보호자 설정: 3초 동안 누르세요"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="none" stroke="currentColor" stroke-width="2" opacity=".25"/><circle class="prog" cx="20" cy="20" r="15" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="94.25" stroke-dashoffset="94.25" transform="rotate(-90 20 20)"/></svg></div>`;
   document.body.appendChild(root);
   const $ = (id) => root.querySelector('#' + id);
-  const start = $('start'), menu = $('menu'), corner = $('corner');
+  const start = $('start'), menu = $('menu'), corner = $('corner'), confirm = $('confirm');
 
   // settings
   const fields = ['len', 'daily', 'vol', 'music', 'quality', 'fps'];
@@ -97,7 +109,20 @@ export function createShell({ onStart, onRestart, onSettings, onCornerTap }) {
     }
   }
 
+  // Back gesture (iOS left-edge swipe, Android back): keep one extra history
+  // entry while playing, and put it back whenever it is used up.
+  let trapped = false;
+  function trapBack() {
+    if (trapped) return;
+    trapped = true;
+    try { history.pushState({ dsi: 1 }, ''); } catch {}
+    window.addEventListener('popstate', () => {
+      try { history.pushState({ dsi: 1 }, ''); } catch {}
+    });
+  }
+
   function begin() {
+    trapBack();
     addPlay();
     start.classList.remove('show');
     menu.classList.remove('show');
@@ -125,30 +150,60 @@ export function createShell({ onStart, onRestart, onSettings, onCornerTap }) {
     addPlay();
     closeMenu();
     start.classList.remove('show');
+    trapBack();
     fullscreen();
     onRestart();
   });
 
-  // hidden corner: hold 3 s to open; a short touch counts as a normal tap
-  let holdT = 0, downAt = null;
+  // hidden corner: one finger held 3 s, then a second tap on "열기" in the top
+  // middle. A palm resting on the corner (3+ touches within 3 cm) never starts
+  // the ring; a short touch there is just a normal tap.
+  const PALM_R = 3 * 37.8;
+  const touches = new Map(); // pointerId -> {x, y}, every finger on the screen
+  window.addEventListener('pointerdown', (e) => { touches.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() }); }, true);
+  const lift = (e) => touches.delete(e.pointerId);
+  window.addEventListener('pointerup', lift, true);
+  window.addEventListener('pointercancel', lift, true);
+  // fingers near p (a lost pointerup must not count forever: forget after 10 s)
+  const near = (p) => {
+    const now = performance.now();
+    for (const [id, q] of touches) if (now - q.t > 10000) touches.delete(id);
+    return [...touches.values()].filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < PALM_R).length;
+  };
+
+  let holdT = 0, downAt = null, cfT = 0;
+  function hideConfirm() { confirm.classList.remove('show'); clearTimeout(cfT); }
+  function cancelHold() { clearTimeout(holdT); holdT = 0; corner.classList.remove('hold'); }
   corner.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    downAt = { x: e.clientX, y: e.clientY };
+    downAt = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    if (holdT || near(downAt) >= 3) { cancelHold(); return; } // a palm, or a second finger on the corner
     corner.classList.add('hold');
-    holdT = setTimeout(() => { holdT = 0; corner.classList.remove('hold'); openMenu(); }, HOLD_MS);
+    holdT = setTimeout(() => {
+      holdT = 0; corner.classList.remove('hold');
+      confirm.classList.add('show');
+      clearTimeout(cfT); cfT = setTimeout(hideConfirm, 6000);
+    }, HOLD_MS);
   });
+  // more fingers landing around the corner while holding = a palm, not a grown-up
+  window.addEventListener('pointerdown', (e) => { if (holdT && downAt && e.pointerId !== downAt.id && near(downAt) >= 3) cancelHold(); }, true);
   const release = () => {
-    corner.classList.remove('hold');
-    if (holdT) {
-      clearTimeout(holdT); holdT = 0;
-      if (downAt && !start.classList.contains('show')) onCornerTap(downAt.x, downAt.y);
-    }
+    const wasHolding = !!holdT;
+    cancelHold();
+    if (wasHolding && downAt && !start.classList.contains('show')) onCornerTap(downAt.x, downAt.y);
     downAt = null;
   };
   corner.addEventListener('pointerup', release);
   corner.addEventListener('pointercancel', release);
   corner.addEventListener('pointerleave', release);
   corner.addEventListener('contextmenu', (e) => e.preventDefault());
+  // "열기" counts only as a single-finger tap, after the corner finger is lifted
+  $('cf-open').addEventListener('click', () => {
+    if (downAt) return;
+    hideConfirm();
+    openMenu();
+  });
+  confirm.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   return {
     showStart() { refreshStart(); start.classList.add('show'); },

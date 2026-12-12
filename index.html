@@ -20,7 +20,9 @@
     .bub span::after { content: ""; position: absolute; left: 50%; bottom: -12px; margin-left: -9px; border: 9px solid transparent; border-top-color: #fff; border-bottom: 0; }
     @keyframes pop { 0% { opacity: 0; transform: translate(-50%, -70%) scale(.5); } 14% { opacity: 1; transform: translate(-50%, -100%) scale(1.08); } 24% { transform: translate(-50%, -100%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -125%); } }
 
-    #loading { position: fixed; inset: 0; display: grid; place-items: center; font: 22px "Jua", system-ui, sans-serif; color: #4a5a6a; pointer-events: none; }
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; align-content: center; gap: 18px; text-align: center; padding: 16px; font: 22px "Jua", system-ui, sans-serif; color: #4a5a6a; pointer-events: none; z-index: 11; }
+    #loading.stuck { pointer-events: auto; background: #cfe3ef; }
+    #loading button { height: 56px; border: 0; border-radius: 28px; padding: 0 30px; font: 20px "Jua", system-ui, sans-serif; background: #3e6b57; color: #fff; cursor: pointer; }
     #fps { z-index: 6; }
     /* progress dots */
     #daybar { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.55); pointer-events: none; z-index: 3; opacity: 0; transition: opacity 1s; }
@@ -35,13 +37,16 @@
     /* night fall */
     #nightfall { position: fixed; inset: 0; background: radial-gradient(ellipse at center, rgba(10,16,40,.45), rgba(6,10,28,.85)); opacity: 0; transition: opacity 6s ease; pointer-events: none; z-index: 4; display: grid; place-items: center; }
     #nightfall.show { opacity: 1; }
+    /* deep asleep: taps stop, the screen slowly goes almost black */
+    #nightfall::after { content: ""; position: absolute; inset: 0; background: #03050c; opacity: 0; transition: opacity 20s ease; }
+    #nightfall.deep::after { opacity: .93; }
     #nightfall .msg { text-align: center; color: #eef1ff; font-family: "Jua", system-ui, sans-serif; }
     #nightfall .big { font-size: clamp(28px, 5vmin, 48px); margin: 0 0 10px; }
     #nightfall .tip { font: 15px system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; opacity: .75; margin: 0; }
     /* grown-up overlays */
     .overlay { position: fixed; inset: 0; display: none; place-items: center; background: rgba(30,44,64,.38); z-index: 8; padding: 16px; font-family: system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; color: #2a2f3a; }
     .overlay.show { display: grid; }
-    .overlay { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .overlay { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
     .overlay .card { margin: auto; }
     #menu { z-index: 9; }
     .card { background: #fff; border-radius: 26px; padding: 24px 26px; width: min(94vw, 500px); max-height: 92dvh; overflow: auto; display: grid; gap: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.2); -webkit-user-select: none; user-select: none; }
@@ -49,10 +54,17 @@
     .card h2 { margin: 0; font: 26px/1.1 "Jua", system-ui, sans-serif; }
     .card .lead { margin: 0; font-size: 18px; line-height: 1.5; }
     .card ol { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.6; color: #4a5262; }
+    .card .lock { padding: 12px 14px; border: 3px solid #e7b64a; background: #fff8e6; border-radius: 16px; display: grid; gap: 6px; }
+    .card .lock-title { margin: 0; font: 19px/1.25 "Jua", system-ui, sans-serif; color: #7a5410; }
+    .card .lock ol { color: #3d3420; }
+    #confirm { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 10; display: none; align-items: center; gap: 12px; padding: 10px 10px 10px 20px; border-radius: 999px; background: #fff; box-shadow: 0 8px 28px rgba(0,0,0,.22); font: 16px system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; color: #2a2f3a; white-space: nowrap; }
+    #confirm.show { display: flex; }
+    #confirm button { height: 44px; border: 0; border-radius: 22px; padding: 0 22px; font-size: 17px; background: #3e6b57; color: #fff; }
     .card .tip { margin: 0; padding: 10px 14px; background: #f4f0e4; border-radius: 14px; font-size: 15px; line-height: 1.5; }
     .card .limit { margin: 0; font-size: 15px; color: #5b6372; }
     .card .limit:empty { display: none; }
     .card .small { margin: 0; font-size: 13px; color: #6b7382; line-height: 1.5; }
+    .card .col { display: contents; }
     .card .row { display: flex; gap: 10px; flex-wrap: wrap; }
     .card button { height: 52px; border: 0; border-radius: 26px; padding: 0 24px; font-size: 18px; background: #eef1f4; color: #2a2f3a; cursor: pointer; }
     .card button.primary { background: #3e6b57; color: #fff; }
@@ -72,6 +84,15 @@
       .card .tip { font-size: 13px; padding: 8px 12px; }
       .card button { height: 44px; font-size: 16px; }
       #menu .card { grid-template-columns: 1fr 1fr; column-gap: 14px; }
+      /* start card: hide the optional bits, and go two columns on wide-short screens */
+      #start .tip, #start .opt { display: none; }
+      .card .lock { padding: 8px 12px; gap: 4px; }
+      .card .lock-title { font-size: 16px; }
+    }
+    @media (max-height: 560px) and (min-width: 600px) {
+      #start .card { grid-template-columns: 1fr 1.2fr; column-gap: 18px; width: min(96vw, 780px); }
+      #start .col { display: grid; gap: 8px; align-content: start; }
+      #start .lock ol { font-size: 12.5px; line-height: 1.4; }
       #menu .card h2, #menu .card .small, #menu .card .row { grid-column: 1 / -1; }
     }
   </style>
