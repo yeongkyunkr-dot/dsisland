@@ -175,6 +175,14 @@ export async function createLook(renderer, scene, camera, { quality = 'high' } =
     composer, sun, hemi, sky, setTime, blend, setQuality, cloudMats,
     get quality() { return current; },
     setSize(w, h) { composer.setSize(w, h); },
+    // keep the play area sharp on every screen: yMin..yMax in clip space (-1 bottom, 1 top).
+    // Only what lies outside (sky, cloud sea, the island's underside) gets the lens blur.
+    setFocus(yMin, yMax) {
+      const half = Math.max(0.1, (yMax - yMin) / 2 + 0.04);
+      tilt.offset = (yMin + yMax) / 2;
+      tilt.feather = 0.35;
+      tilt.focusArea = half + tilt.feather;
+    },
     render(dt) { composer.render(dt); },
   };
 }

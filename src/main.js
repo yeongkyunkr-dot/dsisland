@@ -6,7 +6,7 @@ import { createFx } from './scene/fx.js';
 import { createInput } from './input/touch.js';
 import { createAudio } from './audio/audio.js';
 import { createReactions } from './game/reactions.js';
-import { createFriends, createPondDucks } from './scene/friends.js';
+import { createFriends, createPondDucks, FRIEND_SPOTS } from './scene/friends.js';
 import { createBubbles } from './ui/bubbles.js';
 import { createCloudZone } from './scene/rainclouds.js';
 import { makeFlower, makeAnimal, makeFish, makeApple, makeButterfly, ANIMAL_ORDER } from './scene/critters.js';
@@ -103,6 +103,24 @@ function resize() {
   renderer.setSize(w, h, false);
   look.setSize(w, h);
   fitCamera(camera, w / h);
+  focusOnPlayArea();
+}
+// the band of the screen that must stay sharp: from the top of a peekaboo animal
+// over the back bushes to the feet of the front friends
+function focusOnPlayArea() {
+  camera.updateMatrixWorld();
+  const pts = [
+    ...LAYOUT.bushes.map((b) => [b.x, heightAt(b.x, b.z) + 2.4, b.z]),
+    ...FRIEND_SPOTS.map((f) => [f.x, heightAt(f.x, f.z) + 2.3, f.z]),
+    ...FRIEND_SPOTS.map((f) => [f.x, heightAt(f.x, f.z) - 0.1, f.z]),
+    [LAYOUT.pond.x, 0, LAYOUT.pond.z], [LAYOUT.flowerbed.x, 0, LAYOUT.flowerbed.z],
+  ];
+  let lo = 1, hi = -1;
+  for (const [x, y, z] of pts) {
+    const v = new THREE.Vector3(x, y, z).project(camera);
+    lo = Math.min(lo, v.y); hi = Math.max(hi, v.y);
+  }
+  look.setFocus(Math.max(-1, lo), Math.min(1, hi));
 }
 window.addEventListener('resize', resize);
 resize();
