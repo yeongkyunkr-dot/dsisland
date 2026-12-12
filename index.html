@@ -19,11 +19,55 @@
     .bub span { --seat: #ffffff; display: block; transform: translate(-50%, -100%); background: #fff; border: 4px solid var(--seat); border-radius: 999px; padding: 6px 18px; font: clamp(20px, 3.6vmin, 34px)/1.25 "Jua", system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; color: #2a2f3a; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.15); animation: pop 1.7s ease forwards; position: relative; }
     .bub span::after { content: ""; position: absolute; left: 50%; bottom: -12px; margin-left: -9px; border: 9px solid transparent; border-top-color: #fff; border-bottom: 0; }
     @keyframes pop { 0% { opacity: 0; transform: translate(-50%, -70%) scale(.5); } 14% { opacity: 1; transform: translate(-50%, -100%) scale(1.08); } 24% { transform: translate(-50%, -100%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -125%); } }
+
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; font: 22px "Jua", system-ui, sans-serif; color: #4a5a6a; pointer-events: none; }
+    #fps { z-index: 6; }
+    /* progress dots */
+    #daybar { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.55); pointer-events: none; z-index: 3; opacity: 0; transition: opacity 1s; }
+    #daybar.show { opacity: 1; }
+    #daybar i { width: 10px; height: 10px; border-radius: 50%; background: rgba(40,60,80,.18); transition: background .8s; }
+    #daybar i.on { background: #f2b33d; }
+    body[data-phase="sunset"] #daybar i.on { background: #ee8a5a; }
+    body[data-phase="night"] #daybar i.on, body[data-phase="ended"] #daybar i.on { background: #9fb4ff; }
+    #daybar .sunicon { position: absolute; top: -9px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #ffcf4a; box-shadow: 0 0 10px #ffd96a; transition: left 1s linear, background 2s; }
+    #daybar .sunicon.dusk { background: #ff9a5a; box-shadow: 0 0 10px #ffb07a; }
+    #daybar .sunicon.moon { background: #f4f1da; box-shadow: 0 0 10px #c9d4ff; }
+    /* night fall */
+    #nightfall { position: fixed; inset: 0; background: radial-gradient(ellipse at center, rgba(10,16,40,.45), rgba(6,10,28,.85)); opacity: 0; transition: opacity 6s ease; pointer-events: none; z-index: 4; display: grid; place-items: center; }
+    #nightfall.show { opacity: 1; }
+    #nightfall .msg { text-align: center; color: #eef1ff; font-family: "Jua", system-ui, sans-serif; }
+    #nightfall .big { font-size: clamp(28px, 5vmin, 48px); margin: 0 0 10px; }
+    #nightfall .tip { font: 15px system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; opacity: .75; margin: 0; }
+    /* grown-up overlays */
+    .overlay { position: fixed; inset: 0; display: none; place-items: center; background: rgba(30,44,64,.38); z-index: 8; padding: 16px; font-family: system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; color: #2a2f3a; }
+    .overlay.show { display: grid; }
+    #menu { z-index: 9; }
+    .card { background: #fff; border-radius: 26px; padding: 24px 26px; width: min(94vw, 500px); max-height: 92dvh; overflow: auto; display: grid; gap: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.2); -webkit-user-select: none; user-select: none; }
+    .card h1 { margin: 0; font: 36px/1.1 "Jua", system-ui, sans-serif; color: #2f5d4a; }
+    .card h2 { margin: 0; font: 26px/1.1 "Jua", system-ui, sans-serif; }
+    .card .lead { margin: 0; font-size: 18px; line-height: 1.5; }
+    .card ol { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.6; color: #4a5262; }
+    .card .tip { margin: 0; padding: 10px 14px; background: #f4f0e4; border-radius: 14px; font-size: 15px; line-height: 1.5; }
+    .card .limit { margin: 0; font-size: 15px; color: #5b6372; }
+    .card .limit:empty { display: none; }
+    .card .small { margin: 0; font-size: 13px; color: #6b7382; line-height: 1.5; }
+    .card .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .card button { height: 52px; border: 0; border-radius: 26px; padding: 0 24px; font-size: 18px; background: #eef1f4; color: #2a2f3a; cursor: pointer; }
+    .card button.primary { background: #3e6b57; color: #fff; }
+    .card button[hidden] { display: none; }
+    .card label { display: grid; gap: 6px; font-size: 14px; color: #5b6372; }
+    .card select { height: 44px; border-radius: 12px; border: 1px solid #d5d9e0; background: #f6f8fa; font-size: 16px; padding: 0 10px; color: #2a2f3a; }
+    #corner { position: fixed; left: 0; top: 0; width: calc(76px + env(safe-area-inset-left)); height: calc(76px + env(safe-area-inset-top)); z-index: 10; display: grid; place-items: center; color: rgba(255,255,255,.7); touch-action: none; }
+    #corner svg { width: 34px; height: 34px; opacity: .35; transition: opacity .3s; }
+    #corner .prog { transition: stroke-dashoffset .2s linear; }
+    #corner.hold svg { opacity: 1; }
+    #corner.hold .prog { stroke-dashoffset: 0; transition: stroke-dashoffset 3s linear; }
   </style>
 </head>
 <body>
   <canvas id="c" aria-label="구름 위에 떠 있는 작은 섬"></canvas>
   <div id="fps"></div>
+  <div id="loading">섬을 깨우고 있어요…</div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

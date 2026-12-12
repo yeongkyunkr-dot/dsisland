@@ -9,9 +9,13 @@ import { createReactions } from './game/reactions.js';
 import { createFriends, createPondDucks } from './scene/friends.js';
 import { createBubbles } from './ui/bubbles.js';
 import { LAYOUT, heightAt } from './scene/island.js';
+import { createDay } from './game/day.js';
+import { createMusic } from './audio/music.js';
+import { createShell, setting } from './ui/shell.js';
 
 const params = new URLSearchParams(location.search);
-const quality = params.get('q') || 'high';
+const qSetting = params.get('q') || setting('quality');
+const quality = qSetting === 'low' ? 'low' : 'high';
 const canvas = document.getElementById('c');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, depth: true, powerPreference: 'high-performance' });
@@ -23,6 +27,7 @@ const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 200);
 const island = buildIsland(scene, { grassCount: quality === 'high' ? 9000 : 4500 });
 const look = await createLook(renderer, scene, camera, { quality });
 const fx = createFx(scene, camera);
+look.cloudMats.push(island.sea.mat);
 
 // --- sound + reactions
 const audio = createAudio();
@@ -30,6 +35,8 @@ const friends = createFriends(island.root, fx);
 const ducks = createPondDucks(island.root);
 const bubbles = createBubbles(camera);
 const reactions = createReactions({ island, fx, audio, friends, ducks, bubbles });
+const music = createMusic(audio);
+const day = createDay({ scene, look, audio, reactions, friends, fx, bubbles, music });
 // iOS opens audio only inside a touch: unlock on the very first pointerdown
 canvas.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 const onTap = (e) => reactions.handle(e);
@@ -64,7 +71,51 @@ resize();
 
 // --- loop, capped at 60fps (ProMotion screens would otherwise run 120)
 const fpsEl = document.getElementById('fps');
-if (params.has('fps')) fpsEl.style.display = 'block';
+if (params.has('fps') || setting('fps') === 'on') fpsEl.style.display = 'block';
+
+// --- auto quality: measure the first seconds of play; drop to 'low' if slow
+let autoOn = qSetting === 'auto' && !params.get('q');
+let autoSamples = [], autoSkip = 30;
+function autoQuality(ms) {
+  if (!autoOn || !day.running || document.hidden) return;
+  if (autoSkip-- > 0) return;
+  autoSamples.push(ms);
+  if (autoSamples.length >= 150) {
+    autoSamples.sort((a, b) => a - b);
+    const median = autoSamples[75];
+    if (median > 23) look.setQuality('low'); // under ~43 fps
+    autoOn = false;
+  }
+}
+
+// --- grown-up shell: start card, parent corner + menu
+const lengthSec = () => (params.has('test') ? 60 : Number(setting('len')) * 60);
+function applyAudioSettings() {
+  audio.setVolume(Number(setting('vol')));
+  music.setEnabled(setting('music') === 'on');
+}
+createShell({
+  onStart() {
+    audio.unlock();
+    applyAudioSettings();
+    day.start(lengthSec());
+  },
+  onRestart() {
+    audio.unlock();
+    applyAudioSettings();
+    reactions.reset();
+    bubbles.clear();
+    day.start(lengthSec());
+  },
+  onSettings(k, v) {
+    if (k === 'menu') { day.pause(v); return; }
+    if (k === 'vol' || k === 'music') applyAudioSettings();
+    if (k === 'fps') fpsEl.style.display = v === 'on' ? 'block' : 'none';
+    if (k === 'quality') { autoOn = false; look.setQuality(v === 'low' ? 'low' : 'high'); }
+  },
+  onCornerTap(x, y) { input.inject(x, y); },
+});
+document.getElementById('loading')?.remove();
 let last = performance.now(), acc = 0, frames = 0, fpsT = 0;
 function frame(now) {
   const elapsed = now - last;
@@ -74,12 +125,14 @@ function frame(now) {
   island.update(dt);
   fx.update(dt);
   reactions.update(dt);
+  day.update(dt);
   friends.update(dt);
   ducks.update(dt);
   look.render(dt);
   bubbles.update(dt);
   frames++; fpsT += elapsed;
-  if (fpsT > 1000) { fpsEl.textContent = `${Math.round(frames * 1000 / fpsT)} fps · ${quality}`; frames = 0; fpsT = 0; }
+  autoQuality(elapsed);
+  if (fpsT > 1000) { fpsEl.textContent = `${Math.round(frames * 1000 / fpsT)} fps · ${look.quality}`; frames = 0; fpsT = 0; }
 }
 renderer.setAnimationLoop(frame);
 document.addEventListener('visibilitychange', () => {
@@ -88,4 +141,4 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // hooks for automated checks
-window.__dsi = { scene, camera, island, fx, look, input, THREE, renderer, audio, reactions, friends, ducks, bubbles };
+window.__dsi = { scene, camera, island, fx, look, input, THREE, renderer, audio, reactions, friends, ducks, bubbles, day, music };

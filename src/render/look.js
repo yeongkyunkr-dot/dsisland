@@ -14,10 +14,10 @@ const BASE = import.meta.env.BASE_URL;
 
 // Sky colors per time of day (top, horizon, below-horizon cloud sea)
 export const SKIES = {
-  morning: { top: '#9cc7ea', horizon: '#f7dcc8', low: '#fdf1e6', sun: '#ffe2c2', sunI: 2.4, env: 'blouberg_sunrise_2_1k.hdr', envI: 0.9 },
-  day: { top: '#5d9fe0', horizon: '#b9dcf3', low: '#e3f0f9', sun: '#fff1dc', sunI: 3.6, env: 'spruit_sunrise_1k.hdr', envI: 0.62 },
-  sunset: { top: '#8a8fc9', horizon: '#f6b98f', low: '#fbe0cf', sun: '#ffb07a', sunI: 2.2, env: 'venice_sunset_1k.hdr', envI: 0.8 },
-  night: { top: '#1d2a4a', horizon: '#3e4f7a', low: '#55658c', sun: '#a9c0ff', sunI: 0.5, env: 'moonless_golf_1k.hdr', envI: 0.35 },
+  morning: { top: '#9cc7ea', horizon: '#f7dcc8', low: '#fdf1e6', sun: '#ffe2c2', sunI: 2.4, env: 'blouberg_sunrise_2_1k.hdr', envI: 0.9, hemi: 0.35, sunPos: [-9, 5, 6], cloud: '#fff4ec', cloudE: '#ffe9dc', cloudEI: 0.38 },
+  day: { top: '#5d9fe0', horizon: '#b9dcf3', low: '#e3f0f9', sun: '#fff1dc', sunI: 3.6, env: 'spruit_sunrise_1k.hdr', envI: 0.62, hemi: 0.35, sunPos: [-9, 9, 5], cloud: '#ffffff', cloudE: '#f4f8ff', cloudEI: 0.38 },
+  sunset: { top: '#6f6aae', horizon: '#f79a62', low: '#f3b996', sun: '#ff9a5c', sunI: 2.4, env: 'venice_sunset_1k.hdr', envI: 0.75, hemi: 0.28, sunPos: [9, 3.5, 4], cloud: '#ffd2b8', cloudE: '#ff9e72', cloudEI: 0.3 },
+  night: { top: '#16223f', horizon: '#34466f', low: '#4a5a80', sun: '#a9c0ff', sunI: 0.9, env: 'moonless_golf_1k.hdr', envI: 0.5, hemi: 0.22, sunPos: [6, 9, 6], cloud: '#7d88b0', cloudE: '#2a3560', cloudEI: 0.25 },
 };
 
 function makeSkyDome() {
@@ -111,10 +111,53 @@ export async function createLook(renderer, scene, camera, { quality = 'high' } =
   const bc = new BrightnessContrastEffect({ brightness: 0.02, contrast: 0.06 });
   const vignette = new VignetteEffect({ offset: 0.32, darkness: 0.38 });
 
-  const effects = quality === 'low'
-    ? [bloom, tone, hue, vignette]
-    : [tilt, bloom, tone, hue, bc, vignette];
-  composer.addPass(new EffectPass(camera, ...effects));
+  // two effect chains; only one is on. 'low' skips the tilt-shift blur.
+  const passHigh = new EffectPass(camera, tilt, bloom, tone, hue, bc, vignette);
+  const passLow = new EffectPass(camera, bloom, tone, hue, vignette);
+  composer.addPass(passHigh);
+  composer.addPass(passLow);
+  let current = '';
+  function setQuality(q) {
+    if (q === current) return;
+    current = q;
+    const high = q !== 'low';
+    passHigh.enabled = high;
+    passLow.enabled = !high;
+    passHigh.renderToScreen = high;
+    passLow.renderToScreen = !high;
+    composer.multisampling = high ? 4 : 0;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, high ? 2 : 1.25));
+    const size = high ? 2048 : 1024;
+    if (sun.shadow.mapSize.x !== size) {
+      sun.shadow.mapSize.set(size, size);
+      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    }
+    composer.setSize(window.innerWidth, window.innerHeight);
+  }
+  setQuality(quality);
+
+  // preload every time-of-day light so blending never waits
+  await Promise.all(Object.values(SKIES).map((s) => env(s.env)));
+  const ca = new THREE.Color(), cb = new THREE.Color();
+  // smoothly mix two times of day (u: 0 = a, 1 = b)
+  function blend(a, b, u) {
+    const A = SKIES[a], B = SKIES[b];
+    const mix = (k, out) => out.copy(ca.set(A[k]).lerp(cb.set(B[k]), u));
+    mix('top', sky.top.value); mix('horizon', sky.horizon.value); mix('low', sky.low.value); mix('sun', sun.color);
+    sun.intensity = A.sunI + (B.sunI - A.sunI) * u;
+    hemi.intensity = A.hemi + (B.hemi - A.hemi) * u;
+    sun.position.set(...A.sunPos.map((v, i) => v + (B.sunPos[i] - v) * u));
+    const near = u < 0.5 ? A : B;
+    scene.environment = envCache[near.env];
+    // dip the image light around the swap so the change is not noticed
+    const dip = 1 - 0.35 * Math.sin(Math.PI * u);
+    scene.environmentIntensity = (A.envI + (B.envI - A.envI) * u) * dip;
+    for (const m of cloudMats) {
+      mix('cloud', m.color); mix('cloudE', m.emissive);
+      m.emissiveIntensity = A.cloudEI + (B.cloudEI - A.cloudEI) * u;
+    }
+  }
+  const cloudMats = [];
 
   async function setTime(name) {
     const s = SKIES[name];
@@ -126,10 +169,11 @@ export async function createLook(renderer, scene, camera, { quality = 'high' } =
     scene.environment = await env(s.env);
     scene.environmentIntensity = s.envI;
   }
-  await setTime('day');
+  await setTime('morning');
 
   return {
-    composer, sun, hemi, sky, setTime,
+    composer, sun, hemi, sky, setTime, blend, setQuality, cloudMats,
+    get quality() { return current; },
     setSize(w, h) { composer.setSize(w, h); },
     render(dt) { composer.render(dt); },
   };

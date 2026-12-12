@@ -547,7 +547,7 @@ function buildCloudSea() {
     group.add(c);
     clouds.push(c);
   }
-  return { group, clouds };
+  return { group, clouds, mat };
 }
 
 // Invisible shapes the finger actually hits. Bigger than what you see.
@@ -608,5 +608,5 @@ export function buildIsland(scene, { grassCount = 9000 } = {}) {
     root.position.y = Math.sin(t * 0.45) * 0.06; // the island gently floats
   }
 
-  return { root, top, hits, objects, update, grass, pond };
+  return { root, top, hits, objects, update, grass, pond, sea };
 }
