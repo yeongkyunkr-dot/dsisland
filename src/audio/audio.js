@@ -22,7 +22,13 @@ export function createAudio() {
   const raw = (async () => {
     try {
       const man = await (await fetch(`${BASE}voice/manifest.json`)).json();
-      return await Promise.all(Object.entries(man.clips).map(async ([id, c]) => [id, await (await fetch(`${BASE}${c.file}`)).arrayBuffer()]));
+      const got = await Promise.all(Object.entries(man.clips).map(async ([id, c]) => {
+        try {
+          const r = await fetch(`${BASE}${c.file}`);
+          return r.ok ? [id, await r.arrayBuffer()] : null; // not recorded yet: just no voice line
+        } catch { return null; }
+      }));
+      return got.filter(Boolean);
     } catch (e) { console.warn('voice download failed', e); return []; }
   })();
   async function loadVoices() {
@@ -140,6 +146,8 @@ export function createAudio() {
 
   const ANIMAL = {
     quack() { for (const d of [0, 0.16]) glide([[0, 560], [0.1, 430]], { type: 'sawtooth', peak: 0.2, delay: d, filter: 1300, q: 2.5 }); },
+    // two short nasal grunts
+    oink() { for (const d of [0, 0.24]) glide([[0, 230], [0.07, 300], [0.16, 200]], { type: 'sawtooth', peak: 0.2, delay: d, filter: 700, q: 3 }); },
     woof() { for (const d of [0, 0.22]) glide([[0, 480], [0.12, 260]], { peak: 0.3, delay: d, filter: 900, q: 1 }); },
     meow() { glide([[0, 560], [0.22, 860], [0.55, 520]], { type: 'sawtooth', peak: 0.14, filter: 1500, q: 3 }); },
     hop() { for (const d of [0, 0.2]) glide([[0, 300], [0.14, 720]], { peak: 0.2, delay: d }); },

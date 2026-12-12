@@ -72,9 +72,9 @@
       },
       "tempo": 0.85
     },
-    "peekaboo-dog": {
-      "file": "voice/peekaboo-dog.mp3",
-      "text": "까꿍! 멍멍, 강아지다아!",
+    "peekaboo-pig": {
+      "file": "voice/peekaboo-pig.mp3",
+      "text": "까꿍! 꿀꿀, 돼지다아!",
       "prompt": {
         "emotion_type": "smart",
         "previous_text": "엄마가 두 손으로 얼굴을 가렸다가 확 떼자, 아기가 까르르 웃음을 터뜨려요. 엄마도 너무 기뻐서 함께 웃으며 신나게 소리쳐요!",

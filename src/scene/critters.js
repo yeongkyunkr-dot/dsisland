@@ -67,12 +67,12 @@ const NOSE = new THREE.MeshStandardMaterial({ color: '#2a1f1b', roughness: 0.3 }
 const CHEEK = new THREE.MeshStandardMaterial({ color: '#f2a0a6', roughness: 0.9, transparent: true, opacity: 0.7 });
 
 const ANIMALS = {
-  dog: { fur: '#c89160', muzzle: '#f4e4cc', ear: '#7b4c2c' },
+  pig: { fur: '#f7b8c4', muzzle: '#f49aab', ear: '#f7b8c4', inner: '#ee8fa2' },
   cat: { fur: '#e3a25c', muzzle: '#fbefe0', ear: '#e3a25c', inner: '#f3b9b0' },
   rabbit: { fur: '#f3efe8', muzzle: '#ffffff', ear: '#f3efe8', inner: '#f5c2c6' },
   bear: { fur: '#8c5d3c', muzzle: '#d9b48f', ear: '#8c5d3c', inner: '#c79670' },
 };
-export const ANIMAL_ORDER = ['dog', 'cat', 'rabbit', 'bear'];
+export const ANIMAL_ORDER = ['pig', 'cat', 'rabbit', 'bear'];
 
 export function makeAnimal(kind) {
   const a = ANIMALS[kind];
@@ -80,12 +80,25 @@ export function makeAnimal(kind) {
   const g = new THREE.Group();
   const head = new THREE.Mesh(sph(0.36, 1.05, 0.95, 0.95, 32), fur);
   g.add(head);
-  const muzzle = new THREE.Mesh(sph(0.17, 1.25, 0.85, 0.9), muzzleM);
-  muzzle.position.set(0, -0.09, 0.27);
-  g.add(muzzle);
-  const nose = new THREE.Mesh(sph(0.05, 1.3, 0.9, 0.9), kind === 'rabbit' || kind === 'cat' ? new THREE.MeshStandardMaterial({ color: '#e98a93', roughness: 0.4 }) : NOSE);
-  nose.position.set(0, -0.03, 0.42);
-  g.add(nose);
+  if (kind === 'pig') {
+    // a round flat snout with two nostrils
+    const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.12, 28), muzzleM);
+    snout.rotation.x = Math.PI / 2; snout.scale.set(1.15, 1, 0.85);
+    snout.position.set(0, -0.08, 0.36);
+    g.add(snout);
+    for (const s of [-1, 1]) {
+      const hole = new THREE.Mesh(sph(0.025, 0.8, 1.3, 0.5), new THREE.MeshStandardMaterial({ color: '#b95c70', roughness: 0.6 }));
+      hole.position.set(s * 0.05, -0.08, 0.42);
+      g.add(hole);
+    }
+  } else {
+    const muzzle = new THREE.Mesh(sph(0.17, 1.25, 0.85, 0.9), muzzleM);
+    muzzle.position.set(0, -0.09, 0.27);
+    g.add(muzzle);
+    const nose = new THREE.Mesh(sph(0.05, 1.3, 0.9, 0.9), kind === 'rabbit' || kind === 'cat' ? new THREE.MeshStandardMaterial({ color: '#e98a93', roughness: 0.4 }) : NOSE);
+    nose.position.set(0, -0.03, 0.42);
+    g.add(nose);
+  }
   for (const s of [-1, 1]) {
     const eye = new THREE.Mesh(sph(0.045, 1, 1.15, 0.8), EYE);
     eye.position.set(s * 0.13, 0.06, 0.31);
@@ -95,9 +108,12 @@ export function makeAnimal(kind) {
     cheek.position.set(s * 0.22, -0.08, 0.27);
     g.add(eye, shine, cheek);
     let ear;
-    if (kind === 'dog') {
-      ear = new THREE.Mesh(sph(0.13, 0.7, 1.5, 0.45), earM);
-      ear.position.set(s * 0.33, 0.02, 0.02); ear.rotation.z = s * 0.35;
+    if (kind === 'pig') {
+      // small ears that point up and flop forward at the tip
+      ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.2, 16), earM);
+      ear.position.set(s * 0.22, 0.31, 0.02); ear.rotation.set(0.55, 0, -s * 0.35);
+      const inner = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.12, 12), felt(a.inner));
+      inner.position.set(0, -0.02, 0.04); ear.add(inner);
     } else if (kind === 'cat') {
       ear = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.22, 16), earM);
       ear.position.set(s * 0.2, 0.33, -0.02); ear.rotation.z = -s * 0.3;

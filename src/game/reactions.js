@@ -17,8 +17,8 @@ const easeInOut = (t) => t * t * (3 - 2 * t);
 const rand = (a, b) => a + Math.random() * (b - a);
 
 const SEAT_PACE = 250; // one reaction per seat every 0.25 s; faster taps only get the ring
-const PEEK_WORD = { dog: '멍멍!', cat: '야옹~', rabbit: '깡충깡충', bear: '까꿍!' };
-const PEEK_SOUND = { dog: 'woof', cat: 'meow', rabbit: 'hop', bear: 'bear' };
+const PEEK_WORD = { pig: '꿀꿀!', cat: '야옹~', rabbit: '깡충깡충', bear: '까꿍!' };
+const PEEK_SOUND = { pig: 'oink', cat: 'meow', rabbit: 'hop', bear: 'bear' };
 const FRIEND_SOUND = ['quack', 'whale', 'woof', 'turtle'];
 
 export function createReactions({ island, fx, audio, friends, ducks, bubbles, clouds }) {
