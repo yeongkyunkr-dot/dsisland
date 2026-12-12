@@ -82,7 +82,7 @@ window.addEventListener('keydown', (e) => {
   const s = KEY_SPOTS[keySpot];
   const v = s.length === 3 ? new THREE.Vector3(...s) : new THREE.Vector3(s[0], heightAt(s[0], s[1]) + 0.3, s[1]);
   const p = island.root.localToWorld(v).project(camera);
-  input.inject((p.x + 1) / 2 * window.innerWidth, (1 - p.y) / 2 * window.innerHeight);
+  input.inject((p.x + 1) / 2 * sizeW, (1 - p.y) / 2 * sizeH);
 });
 
 // --- warm up: compile every material once now, so the first peekaboo or
@@ -98,12 +98,32 @@ window.addEventListener('keydown', (e) => {
 }
 
 // --- size
+// Measure the canvas itself (CSS makes it fill the screen), not innerWidth: iOS
+// Safari can report the old width for a moment after a turn. Several triggers
+// plus a cheap per-frame check make sure the new size is always picked up.
+canvas.style.width = ''; canvas.style.height = '';
+let sizeW = 0, sizeH = 0;
+function measure() {
+  const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight;
+  return [Math.round(w), Math.round(h)];
+}
 function resize() {
-  const w = window.innerWidth, h = window.innerHeight;
+  const [w, h] = measure();
+  if (!w || !h || (w === sizeW && h === sizeH)) return;
+  sizeW = w; sizeH = h;
+  canvas.style.width = ''; canvas.style.height = '';
   renderer.setSize(w, h, false);
   look.setSize(w, h);
   fitCamera(camera, w / h);
   focusOnPlayArea();
+}
+// after a turn, look again a few times while the browser settles
+let settleTimers = [];
+function resizeSoon() {
+  resize();
+  requestAnimationFrame(() => requestAnimationFrame(resize));
+  settleTimers.forEach(clearTimeout);
+  settleTimers = [120, 350, 800].map((ms) => setTimeout(resize, ms));
 }
 // the band of the screen that must stay sharp: from the top of a peekaboo animal
 // over the back bushes to the feet of the front friends
@@ -122,7 +142,13 @@ function focusOnPlayArea() {
   }
   look.setFocus(Math.max(-1, lo), Math.min(1, hi));
 }
-window.addEventListener('resize', resize);
+window.addEventListener('resize', resizeSoon);
+window.addEventListener('orientationchange', resizeSoon);
+window.visualViewport?.addEventListener('resize', resizeSoon);
+screen.orientation?.addEventListener?.('change', resizeSoon);
+if (window.ResizeObserver) new ResizeObserver(resizeSoon).observe(canvas);
+document.addEventListener('fullscreenchange', resizeSoon);
+document.addEventListener('webkitfullscreenchange', resizeSoon);
 resize();
 
 // --- loop, capped at 60fps (ProMotion screens would otherwise run 120)
@@ -183,6 +209,8 @@ function frame(now) {
   // deep asleep: the screen is almost black, so draw a few frames a second only
   if (elapsed < (day.deepAsleep ? 1000 / 8 : 1000 / 61)) return;
   last = now;
+  // safety net: if the canvas box changed and no event told us, catch it here
+  if (canvas.clientWidth !== sizeW || canvas.clientHeight !== sizeH) resize();
   const dt = Math.min(elapsed / 1000, 1 / 20);
   island.update(dt);
   fx.update(dt);

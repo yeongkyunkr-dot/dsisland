@@ -132,7 +132,11 @@ export async function createLook(renderer, scene, camera, { quality = 'high' } =
       sun.shadow.mapSize.set(size, size);
       if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     }
-    composer.setSize(window.innerWidth, window.innerHeight);
+    // updateStyle false: never write a pixel width onto the canvas. The canvas is
+    // sized by CSS (inset 0, 100%); a written width froze it at the portrait width
+    // after turning a phone or tablet to landscape.
+    const cur = renderer.getSize(new THREE.Vector2());
+    composer.setSize(cur.x, cur.y, false);
   }
   setQuality(quality);
 
@@ -174,7 +178,7 @@ export async function createLook(renderer, scene, camera, { quality = 'high' } =
   return {
     composer, sun, hemi, sky, setTime, blend, setQuality, cloudMats,
     get quality() { return current; },
-    setSize(w, h) { composer.setSize(w, h); },
+    setSize(w, h) { composer.setSize(w, h, false); },
     // keep the play area sharp on every screen: yMin..yMax in clip space (-1 bottom, 1 top).
     // Only what lies outside (sky, cloud sea, the island's underside) gets the lens blur.
     setFocus(yMin, yMax) {

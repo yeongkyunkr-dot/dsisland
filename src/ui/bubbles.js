@@ -27,7 +27,7 @@ export function createBubbles(camera) {
   }
 
   function update(dt) {
-    const w = window.innerWidth, h = window.innerHeight;
+    const w = layer.clientWidth || window.innerWidth, h = layer.clientHeight || window.innerHeight;
     for (let i = live.length - 1; i >= 0; i--) {
       const b = live[i];
       b.t += dt;
