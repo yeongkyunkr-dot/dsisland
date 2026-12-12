@@ -19,7 +19,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const SEAT_PACE = 250; // one reaction per seat every 0.25 s; faster taps only get the ring
 const PEEK_WORD = { dog: '멍멍!', cat: '야옹~', rabbit: '깡충깡충', bear: '까꿍!' };
 const PEEK_SOUND = { dog: 'woof', cat: 'meow', rabbit: 'hop', bear: 'bear' };
-const FRIEND_SOUND = ['quack', 'whale', 'fox', 'turtle'];
+const FRIEND_SOUND = ['quack', 'whale', 'woof', 'turtle'];
 
 export function createReactions({ island, fx, audio, friends, ducks, bubbles, clouds }) {
   let mode = 'day'; // 'day' | 'sunset' | 'night' | 'ended' | 'off'

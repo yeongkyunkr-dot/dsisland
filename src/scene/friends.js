@@ -3,7 +3,7 @@ import { LAYOUT, heightAt } from './island.js';
 import { SEATS } from '../input/touch.js';
 
 // Animal friends: one per seat, sitting on the rim nearest that side of the screen.
-// Yellow duck (top), sky whale (right), coral fox (bottom), green turtle (left).
+// Yellow duck (top), sky whale (right), coral puppy (bottom), green turtle (left).
 // Soft clay/felt toys built from basic shapes. When their baby taps, they clap;
 // on a shared moment all four dance; at night they fall asleep.
 // Also: the duck family that lives on the pond.
@@ -97,30 +97,35 @@ function makeWhale(color) {
   return { group: g, body, head, arms, eyes: e, headY: 1.1, spout, call: '뿌우' };
 }
 
-function makeFox(color) {
+function makePuppy(color) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const m = felt(color), white = felt('#fbf3ea'), dark = felt('#5a3a30');
-  body.add(mesh(ell(0.3, 1.0, 1.05, 0.95), m, 0, 0.36, 0));
-  body.add(mesh(ell(0.2, 0.9, 1.0, 0.6), white, 0, 0.36, 0.17));
-  const tail = mesh(ell(0.18, 0.75, 0.75, 1.7), m, 0.12, 0.26, -0.36); tail.rotation.y = 0.4; body.add(tail);
-  tail.add(mesh(ell(0.1, 1, 1, 1), white, 0, 0, -0.28));
+  const m = felt(color), white = felt('#fbf3ea'), dark = felt('#2a1f1b'), earM = felt(shade(color, -0.3));
+  body.add(mesh(ell(0.31, 1.0, 1.0, 0.95), m, 0, 0.36, 0));
+  body.add(mesh(ell(0.2, 0.9, 1.0, 0.6), white, 0, 0.34, 0.17));
+  // short tail that sticks up and wags
+  const tail = new THREE.Group(); tail.position.set(0, 0.42, -0.28); body.add(tail);
+  const t = mesh(ell(0.07, 0.8, 1.9, 0.8), m, 0, 0.1, -0.03); t.rotation.x = -0.5; tail.add(t);
   const head = new THREE.Group(); head.position.set(0, 0.86, 0.02); body.add(head);
-  head.add(mesh(ell(0.29, 1.1, 0.95, 0.95), m));
-  head.add(mesh(ell(0.15, 1.15, 0.8, 1.1), white, 0, -0.08, 0.2));
-  head.add(mesh(ell(0.045, 1.2, 0.9, 0.9), dark, 0, -0.04, 0.37));
-  for (const s of [-1, 1]) {
-    const ear = mesh(new THREE.ConeGeometry(0.11, 0.24, 16), m, s * 0.17, 0.28, -0.02); ear.rotation.z = -s * 0.28; head.add(ear);
-    const inner = mesh(new THREE.ConeGeometry(0.06, 0.14, 12), white, 0, -0.02, 0.04); ear.add(inner);
-  }
-  const e = eyes(head, 0.05, 0.24, 0.12, 0.04);
+  head.add(mesh(ell(0.3, 1.08, 0.95, 0.95), m));
+  // round muzzle and a big dark nose: reads as a puppy, not a fox
+  head.add(mesh(ell(0.15, 1.2, 0.85, 0.9), white, 0, -0.09, 0.22));
+  head.add(mesh(ell(0.055, 1.3, 0.9, 0.9), dark, 0, -0.03, 0.36));
+  head.add(mesh(ell(0.04, 1.2, 0.5, 0.6), felt('#f08a95'), 0, -0.17, 0.3)); // little tongue
+  // floppy ears hanging down the sides
+  const ears = [-1, 1].map((s) => {
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.25, 0.16, 0); head.add(pivot);
+    const ear = mesh(ell(0.12, 0.65, 1.5, 0.45), earM, s * 0.06, -0.14, 0); ear.rotation.z = s * 0.3; pivot.add(ear);
+    return pivot;
+  });
+  const e = eyes(head, 0.06, 0.25, 0.12, 0.045);
   const arms = [-1, 1].map((s) => {
-    const pivot = new THREE.Group(); pivot.position.set(s * 0.22, 0.5, 0.12);
-    const p = mesh(ell(0.075, 0.9, 1.6, 0.9), m, s * 0.02, -0.1, 0.04); pivot.add(p);
-    p.add(mesh(ell(0.06), dark, 0, -0.09, 0));
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.23, 0.5, 0.12);
+    const p = mesh(ell(0.08, 0.9, 1.5, 0.9), m, s * 0.02, -0.1, 0.04); pivot.add(p);
+    p.add(mesh(ell(0.065), white, 0, -0.09, 0));
     body.add(pivot); return pivot;
   });
-  for (const s of [-1, 1]) body.add(mesh(ell(0.09, 1, 0.6, 1.3), m, s * 0.15, 0.06, 0.12));
-  return { group: g, body, head, arms, eyes: e, headY: 1.35, call: '캥캥' };
+  for (const s of [-1, 1]) body.add(mesh(ell(0.1, 1, 0.6, 1.3), white, s * 0.15, 0.06, 0.12));
+  return { group: g, body, head, arms, eyes: e, headY: 1.35, tail, ears, call: '멍멍' };
 }
 
 function makeTurtle(color) {
@@ -147,7 +152,7 @@ function makeTurtle(color) {
   return { group: g, body, head, arms, eyes: e, headY: 0.95, call: '엉금엉금' };
 }
 
-const MAKERS = [makeDuck, makeWhale, makeFox, makeTurtle];
+const MAKERS = [makeDuck, makeWhale, makePuppy, makeTurtle];
 // seat order: top, right, bottom, left -> spots on the rim (x, z)
 const SPOTS = [
   { x: -0.95, z: -4.55 },
@@ -268,6 +273,13 @@ export function createFriends(root, fx) {
       b.rotation.set(P.rx, P.ry, P.rz);
       b.scale.set(P.sx, P.sy, P.sx);
       f.head.rotation.set(P.hx, P.hy, 0);
+      if (f.tail) {
+        // the puppy wags: a little when idle, hard when happy, still when asleep
+        const happy = f.anim && f.anim.t >= 0 ? 1 : 0;
+        f.wag = (f.wag ?? 0.25) + ((happy ? 1 : 0.25 * (1 - sl)) - (f.wag ?? 0.25)) * (1 - Math.exp(-dt * 4));
+        f.tail.rotation.set(0, Math.sin(time * (6 + f.wag * 8)) * 0.5 * f.wag, 0);
+        f.ears.forEach((ear, k) => { ear.rotation.z = (k ? 1 : -1) * (P.py * 1.5 + sl * 0.15); });
+      }
       f.arms[0].rotation.set(P.a0x, 0, P.a0z);
       f.arms[1].rotation.set(P.a1x, 0, P.a1z);
     }

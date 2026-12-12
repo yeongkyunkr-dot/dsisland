@@ -145,7 +145,6 @@ export function createAudio() {
     hop() { for (const d of [0, 0.2]) glide([[0, 300], [0.14, 720]], { peak: 0.2, delay: d }); },
     bear() { glide([[0, 170], [0.2, 200], [0.45, 150]], { type: 'sawtooth', peak: 0.2, filter: 500, q: 1.5 }); },
     whale() { glide([[0, 260], [0.35, 480], [0.9, 300]], { type: 'sine', peak: 0.22 }); },
-    fox() { for (const d of [0, 0.18]) glide([[0, 900], [0.1, 700]], { peak: 0.16, delay: d, filter: 1600, q: 2 }); },
     turtle() { for (const [d, f] of [[0, 330], [0.3, 262]]) glide([[0, f], [0.12, f * 0.98]], { type: 'sine', peak: 0.25, delay: d }); },
   };
 
