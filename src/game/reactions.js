@@ -21,7 +21,7 @@ const PEEK_WORD = { dog: '멍멍!', cat: '야옹~', rabbit: '깡충깡충', bear
 const PEEK_SOUND = { dog: 'woof', cat: 'meow', rabbit: 'hop', bear: 'bear' };
 const FRIEND_SOUND = ['quack', 'whale', 'fox', 'turtle'];
 
-export function createReactions({ island, fx, audio, friends, ducks, bubbles }) {
+export function createReactions({ island, fx, audio, friends, ducks, bubbles, clouds }) {
   let mode = 'day'; // 'day' | 'sunset' | 'night' | 'ended'
   const hooks = { night: null, ended: null, tapped: null };
   const lastSeat = [-1e9, -1e9, -1e9, -1e9];
@@ -326,6 +326,7 @@ export function createReactions({ island, fx, audio, friends, ducks, bubbles }) 
     lastZone.set(e.zone, e.time);
 
     if (e.zone.startsWith('friend')) return friendTap(e, big);
+    if (e.zone.startsWith('cloud')) return clouds.tap(e, big);
     if (e.zone === 'ground') return ground(e, big);
     if (e.zone === 'flowerbed') return flowerbed(e, big, seatList);
     if (e.zone === 'pond') return pondTap(e, big);
@@ -344,6 +345,7 @@ export function createReactions({ island, fx, audio, friends, ducks, bubbles }) 
   return {
     handle, update, hooks,
     setMode(m) { mode = m; },
+    growAt(x, z) { growFlower(groundFlowers, MAX_GROUND_FLOWERS, x, z, SEATS[Math.floor(Math.random() * 4)].color, 1.5); },
     get mode() { return mode; },
     reset() {
       for (const list of [groundFlowers, bedFlowers]) { while (list.length) root.remove(list.shift()); }

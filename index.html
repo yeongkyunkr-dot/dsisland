@@ -41,6 +41,8 @@
     /* grown-up overlays */
     .overlay { position: fixed; inset: 0; display: none; place-items: center; background: rgba(30,44,64,.38); z-index: 8; padding: 16px; font-family: system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; color: #2a2f3a; }
     .overlay.show { display: grid; }
+    .overlay { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .overlay .card { margin: auto; }
     #menu { z-index: 9; }
     .card { background: #fff; border-radius: 26px; padding: 24px 26px; width: min(94vw, 500px); max-height: 92dvh; overflow: auto; display: grid; gap: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.2); -webkit-user-select: none; user-select: none; }
     .card h1 { margin: 0; font: 36px/1.1 "Jua", system-ui, sans-serif; color: #2f5d4a; }
@@ -62,6 +64,16 @@
     #corner .prog { transition: stroke-dashoffset .2s linear; }
     #corner.hold svg { opacity: 1; }
     #corner.hold .prog { stroke-dashoffset: 0; transition: stroke-dashoffset 3s linear; }
+    @media (max-height: 560px) {
+      .overlay { padding: 8px; }
+      .card { padding: 16px 20px; gap: 8px; max-height: none; width: min(96vw, 640px); }
+      .card h1 { font-size: 28px; } .card h2 { font-size: 22px; }
+      .card .lead { font-size: 15px; } .card ol { font-size: 13px; line-height: 1.45; }
+      .card .tip { font-size: 13px; padding: 8px 12px; }
+      .card button { height: 44px; font-size: 16px; }
+      #menu .card { grid-template-columns: 1fr 1fr; column-gap: 14px; }
+      #menu .card h2, #menu .card .small, #menu .card .row { grid-column: 1 / -1; }
+    }
   </style>
 </head>
 <body>

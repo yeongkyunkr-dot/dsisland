@@ -15,19 +15,24 @@ export function createAudio() {
   let noiseBuf = null;
   let volume = 0.85;
 
-  async function loadVoices() {
+  // download the voice files right away (no audio context needed yet);
+  // decode them once the first touch has opened audio
+  const raw = (async () => {
     try {
-      const res = await fetch(`${BASE}voice/manifest.json`);
-      const man = await res.json();
-      await Promise.all(Object.entries(man.clips).map(async ([id, c]) => {
-        const r = await fetch(`${BASE}${c.file}`);
-        buffers[id] = await ctx.decodeAudioData(await r.arrayBuffer());
-      }));
-    } catch (e) { console.warn('voice load failed', e); }
+      const man = await (await fetch(`${BASE}voice/manifest.json`)).json();
+      return await Promise.all(Object.entries(man.clips).map(async ([id, c]) => [id, await (await fetch(`${BASE}${c.file}`)).arrayBuffer()]));
+    } catch (e) { console.warn('voice download failed', e); return []; }
+  })();
+  async function loadVoices() {
+    for (const [id, data] of await raw) {
+      try { buffers[id] = await ctx.decodeAudioData(data.slice(0)); } catch (e) { console.warn('voice decode failed', id, e); }
+    }
   }
 
   function unlock() {
     if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
+    // iPhone: play even when the ring/silent switch is on
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
     const AC = window.AudioContext || window.webkitAudioContext;
     ctx = new AC();
     const limiter = ctx.createDynamicsCompressor();
@@ -67,6 +72,13 @@ export function createAudio() {
     voicePlaying = src;
     lastVoiceAt = now; lastLineAt[id] = now;
     return true;
+  }
+
+  // try a line until it plays or the time runs out (voices may still be decoding)
+  function voiceSoon(id, opts = {}, within = 6000) {
+    const until = performance.now() + within;
+    const tryIt = () => { if (!voice(id, opts) && performance.now() < until) setTimeout(tryIt, 400); };
+    tryIt();
   }
 
   function env(g, t, a, peak, dec) {
@@ -135,7 +147,7 @@ export function createAudio() {
   };
 
   return {
-    unlock, voice, chime, chord, animal(kind) { (ANIMAL[kind] || ANIMAL.hop)(); },
+    unlock, voice, voiceSoon, chime, chord, animal(kind) { (ANIMAL[kind] || ANIMAL.hop)(); },
     setVolume(v) { if (master) master.gain.value = v; volume = v; },
     get ctx() { return ctx; }, get master() { return master; },
     pop() { pitchDrop(420, 980, 0.09, 0.25, 'triangle'); },
@@ -145,6 +157,7 @@ export function createAudio() {
     bubble() { pitchDrop(900, 1500, 0.05, 0.08); },
     boing() { pitchDrop(220, 520, 0.18, 0.22, 'triangle'); },
     thud() { pitchDrop(160, 70, 0.12, 0.3); },
+    drip() { pitchDrop(1100 + Math.random() * 500, 600, 0.08, 0.06); },
     get ready() { return ready(); },
   };
 }

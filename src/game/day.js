@@ -103,21 +103,21 @@ export function createDay({ scene, look, audio, reactions, friends, fx, bubbles,
     phase = next;
     document.body.dataset.phase = next;
     if (next === 'morning') {
-      setTimeout(() => { if (phase === 'morning' || phase === 'day') audio.voice('morning', { priority: true }); }, 1800);
+      setTimeout(() => { if (phase === 'morning' || phase === 'day') audio.voiceSoon('morning', { priority: true }, 5000); }, 1500);
       friends.stretch();
       music && music.setMood('morning');
     } else if (next === 'day') {
       music && music.setMood('day');
     } else if (next === 'sunset') {
       reactions.setMode('sunset');
-      audio.voice('sunset', { priority: true });
+      audio.voiceSoon('sunset', { priority: true });
       music && music.setMood('sunset');
     } else if (next === 'night') {
       reactions.setMode('night');
       music && music.setMood('night');
     } else if (next === 'ended') {
       reactions.setMode('ended');
-      audio.voice('goodnight', { priority: true });
+      audio.voiceSoon('goodnight', { priority: true });
       music && music.setMood('end');
       end.querySelector('.tip').textContent = `화면 밖 놀이 · ${AFTER[Math.floor(Math.random() * AFTER.length)]}`;
       setTimeout(() => end.classList.add('show'), 2500);
@@ -136,15 +136,16 @@ export function createDay({ scene, look, audio, reactions, friends, fx, bubbles,
     setPhase('morning');
   }
 
-  function update(dt) {
-    if (running && !paused && phase !== 'ended') t += dt;
+  // realDt: wall-clock seconds, so a slow device still ends on time
+  function update(dt, realDt = dt) {
+    if (running && !paused && phase !== 'ended') t += realDt;
     const p = progress();
     const [a, b, u] = skyAt(p);
     look.blend(a, b, u);
 
     if (running && !paused) {
       if (p >= 1) {
-        endT += dt;
+        endT += realDt;
         if (phase !== 'ended' && endT > 3) setPhase('ended');
       } else if (p >= NIGHT_AT) setPhase('night');
       else if (p >= SUNSET_AT) setPhase('sunset');
@@ -179,7 +180,7 @@ export function createDay({ scene, look, audio, reactions, friends, fx, bubbles,
     const lit = Math.floor(p * DOTS + 0.0001);
     dots.forEach((d, i) => d.classList.toggle('on', i < lit));
     icon.className = `sunicon ${p >= NIGHT_AT ? 'moon' : p >= SUNSET_AT ? 'dusk' : ''}`;
-    icon.style.left = `${(Math.min(p, 0.999) * 100).toFixed(2)}%`;
+    icon.style.left = `calc(19px + ${Math.min(p, 1).toFixed(4)} * (100% - 38px))`;
   }
 
   return {

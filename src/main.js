@@ -8,6 +8,8 @@ import { createAudio } from './audio/audio.js';
 import { createReactions } from './game/reactions.js';
 import { createFriends, createPondDucks } from './scene/friends.js';
 import { createBubbles } from './ui/bubbles.js';
+import { createCloudZone } from './scene/rainclouds.js';
+import { makeFlower, makeAnimal, makeFish, makeApple, makeButterfly, ANIMAL_ORDER } from './scene/critters.js';
 import { LAYOUT, heightAt } from './scene/island.js';
 import { createDay } from './game/day.js';
 import { createMusic } from './audio/music.js';
@@ -34,18 +36,20 @@ const audio = createAudio();
 const friends = createFriends(island.root, fx);
 const ducks = createPondDucks(island.root);
 const bubbles = createBubbles(camera);
-const reactions = createReactions({ island, fx, audio, friends, ducks, bubbles });
+const clouds = createCloudZone(island.root, { fx, audio, bubbles, tint: island.sea.mat });
+const reactions = createReactions({ island, fx, audio, friends, ducks, bubbles, clouds });
 const music = createMusic(audio);
 const day = createDay({ scene, look, audio, reactions, friends, fx, bubbles, music });
 // iOS opens audio only inside a touch: unlock on the very first pointerdown
 canvas.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 const onTap = (e) => reactions.handle(e);
-const input = createInput({ canvas, camera, pickables: () => [island.hits, ...friends.hits, island.top], onTap });
+const input = createInput({ canvas, camera, pickables: () => [island.hits, ...friends.hits, ...clouds.hits, island.top], onTap });
 
 // --- keyboard: any key is a tap somewhere on the island (never a 'wrong' key)
 const KEY_SPOTS = [
   [LAYOUT.flowerbed.x, LAYOUT.flowerbed.z], [LAYOUT.pond.x, LAYOUT.pond.z], [LAYOUT.tree.x, LAYOUT.tree.z + 0.3],
   ...LAYOUT.bushes.map((b) => [b.x, b.z]), [-1, 2.8], [1.2, -1], [-0.8, 0.4],
+  [-4.3, 2.55, 0.1], [4.4, 2.65, -0.2],
 ];
 let keySpot = 0;
 window.addEventListener('keydown', (e) => {
@@ -54,10 +58,23 @@ window.addEventListener('keydown', (e) => {
   e.preventDefault();
   audio.unlock();
   keySpot = (keySpot + 1 + Math.floor(Math.random() * (KEY_SPOTS.length - 1))) % KEY_SPOTS.length;
-  const [x, z] = KEY_SPOTS[keySpot];
-  const p = island.root.localToWorld(new THREE.Vector3(x, heightAt(x, z) + 0.3, z)).project(camera);
+  const s = KEY_SPOTS[keySpot];
+  const v = s.length === 3 ? new THREE.Vector3(...s) : new THREE.Vector3(s[0], heightAt(s[0], s[1]) + 0.3, s[1]);
+  const p = island.root.localToWorld(v).project(camera);
   input.inject((p.x + 1) / 2 * window.innerWidth, (1 - p.y) / 2 * window.innerHeight);
 });
+
+// --- warm up: compile every material once now, so the first peekaboo or
+// rainbow does not stall a frame on the tablet
+{
+  const temp = [makeFlower('#F2C14E'), makeFish(), makeApple(), makeButterfly('#5BA4E6'), ...ANIMAL_ORDER.map(makeAnimal)];
+  temp.forEach((o, i) => { o.position.set(i * 0.3 - 2, -30, 0); scene.add(o); });
+  const hidden = [];
+  scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+  renderer.compile(scene, camera);
+  hidden.forEach((o) => { o.visible = false; });
+  temp.forEach((o) => scene.remove(o));
+}
 
 // --- size
 function resize() {
@@ -125,9 +142,10 @@ function frame(now) {
   island.update(dt);
   fx.update(dt);
   reactions.update(dt);
-  day.update(dt);
+  day.update(dt, Math.min(elapsed / 1000, 0.5));
   friends.update(dt);
   ducks.update(dt);
+  clouds.update(dt, reactions.growAt);
   look.render(dt);
   bubbles.update(dt);
   frames++; fpsT += elapsed;
@@ -141,4 +159,4 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // hooks for automated checks
-window.__dsi = { scene, camera, island, fx, look, input, THREE, renderer, audio, reactions, friends, ducks, bubbles, day, music };
+window.__dsi = { scene, camera, island, fx, look, input, THREE, renderer, audio, reactions, friends, ducks, bubbles, day, music, clouds };

@@ -62,14 +62,14 @@ export async function createLook(renderer, scene, camera, { quality = 'high' } =
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const loader = new HDRLoader();
-  const envCache = {};
-  async function env(name) {
-    if (!envCache[name]) {
-      const hdr = await loader.loadAsync(`${BASE}env/${name}`);
+  const envCache = {}, envLoading = {};
+  function env(name) {
+    envLoading[name] ??= loader.loadAsync(`${BASE}env/${name}`).then((hdr) => {
       envCache[name] = pmrem.fromEquirectangular(hdr).texture;
       hdr.dispose();
-    }
-    return envCache[name];
+      return envCache[name];
+    });
+    return envLoading[name];
   }
 
   const { dome, uniforms: sky } = makeSkyDome();
@@ -137,7 +137,7 @@ export async function createLook(renderer, scene, camera, { quality = 'high' } =
   setQuality(quality);
 
   // preload every time-of-day light so blending never waits
-  await Promise.all(Object.values(SKIES).map((s) => env(s.env)));
+  Object.values(SKIES).forEach((s) => env(s.env).catch(() => {})); // the rest load in the background
   const ca = new THREE.Color(), cb = new THREE.Color();
   // smoothly mix two times of day (u: 0 = a, 1 = b)
   function blend(a, b, u) {
@@ -148,7 +148,7 @@ export async function createLook(renderer, scene, camera, { quality = 'high' } =
     hemi.intensity = A.hemi + (B.hemi - A.hemi) * u;
     sun.position.set(...A.sunPos.map((v, i) => v + (B.sunPos[i] - v) * u));
     const near = u < 0.5 ? A : B;
-    scene.environment = envCache[near.env];
+    scene.environment = envCache[near.env] || envCache[(u < 0.5 ? B : A).env] || scene.environment;
     // dip the image light around the swap so the change is not noticed
     const dip = 1 - 0.35 * Math.sin(Math.PI * u);
     scene.environmentIntensity = (A.envI + (B.envI - A.envI) * u) * dip;
